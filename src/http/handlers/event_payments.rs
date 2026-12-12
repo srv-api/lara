@@ -82,6 +82,7 @@ pub async fn status(
         "is_paid": is_paid,
         "ticket_code": if is_paid { Some(registration.ticket_code) } else { None },
         "seat_numbers": registration.seat_numbers,
+        "bib_numbers": registration.bib_numbers,
         "zone_name": registration.zone_name,
         "quantity": registration.quantity,
         "total_amount": registration.total_amount.to_string(),

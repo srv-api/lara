@@ -11,6 +11,7 @@ type ZoneForm = {
     capacity: number | '';
     seat_prefix: string;
     seat_start: number;
+    bib_prefix: string;
     description: string;
     badge_color: string;
 };
@@ -49,6 +50,10 @@ type EventModel = {
     is_refundable: boolean;
     status: string;
     visibility: string;
+    bib_enabled: boolean;
+    bib_prefix?: string | null;
+    bib_start: number;
+    bib_digits: number;
 };
 
 type AgeOption = { value: string; label: string; default_min_age?: number | null };
@@ -85,6 +90,7 @@ export default function Form({
         capacity?: number | null;
         seat_prefix?: string | null;
         seat_start?: number | null;
+        bib_prefix?: string | null;
         description?: string | null;
         badge_color?: string;
     }>;
@@ -101,11 +107,13 @@ export default function Form({
             capacity: z.capacity ?? '',
             seat_prefix: z.seat_prefix ?? '',
             seat_start: z.seat_start ?? 1,
+            bib_prefix: z.bib_prefix ?? '',
             description: z.description ?? '',
             badge_color: z.badge_color ?? '#C20E2F',
         })),
     );
     const [uploadingBanner, setUploadingBanner] = useState(false);
+    const [runningTemplateActive, setRunningTemplateActive] = useState(event?.bib_enabled ?? false);
 
     const form = useForm({
         title: event?.title ?? '',
@@ -139,6 +147,10 @@ export default function Form({
         is_refundable: event?.is_refundable ?? false,
         status: event?.status ?? 'published',
         visibility: event?.visibility ?? 'public',
+        bib_enabled: event?.bib_enabled ?? false,
+        bib_prefix: event?.bib_prefix ?? '',
+        bib_start: event?.bib_start ?? 1,
+        bib_digits: event?.bib_digits ?? 4,
         zones_json: '',
     });
 
@@ -152,6 +164,7 @@ export default function Form({
                 capacity: 50,
                 seat_prefix: 'A',
                 seat_start: 1,
+                bib_prefix: '',
                 description: '',
                 badge_color: '#C20E2F',
             },
@@ -159,6 +172,10 @@ export default function Form({
     }
 
     function applyConcertTemplate() {
+        setRunningTemplateActive(false);
+        form.setData('bib_enabled', false);
+        form.setData('bib_prefix', '');
+        form.setData('max_tickets_per_order', 5);
         form.setData('seating_mode', 'zoned');
         setZones([
             {
@@ -168,6 +185,7 @@ export default function Form({
                 capacity: 40,
                 seat_prefix: 'VIP-',
                 seat_start: 1,
+                bib_prefix: '',
                 description: 'Kursi terdepan + Meet & Greet',
                 badge_color: '#C20E2F',
             },
@@ -178,6 +196,7 @@ export default function Form({
                 capacity: 200,
                 seat_prefix: 'FST-',
                 seat_start: 1,
+                bib_prefix: '',
                 description: 'Area berdiri dekat panggung',
                 badge_color: '#0F172A',
             },
@@ -185,6 +204,10 @@ export default function Form({
     }
 
     function applySeminarTemplate() {
+        setRunningTemplateActive(false);
+        form.setData('bib_enabled', false);
+        form.setData('bib_prefix', '');
+        form.setData('max_tickets_per_order', 5);
         form.setData('seating_mode', 'zoned');
         setZones([
             {
@@ -194,6 +217,7 @@ export default function Form({
                 capacity: 150,
                 seat_prefix: 'REG-',
                 seat_start: 1,
+                bib_prefix: '',
                 description: 'Sertifikat digital + e-book materi',
                 badge_color: '#334155',
             },
@@ -204,8 +228,102 @@ export default function Form({
                 capacity: 30,
                 seat_prefix: 'EXE-',
                 seat_start: 1,
+                bib_prefix: '',
                 description: 'Baris depan + Makan siang + Q&A eksklusif',
                 badge_color: '#C20E2F',
+            },
+        ]);
+    }
+
+    function applyPartyTemplate() {
+        setRunningTemplateActive(false);
+        form.setData('category', 'Musik');
+        form.setData('event_type', 'offline');
+        form.setData('seating_mode', 'zoned');
+        form.setData('bib_enabled', false);
+        form.setData('bib_prefix', '');
+        form.setData('max_tickets_per_order', 5);
+        setZones([
+            {
+                name: 'Presale Party Pass',
+                seating_type: 'standing',
+                price: 75000,
+                capacity: 100,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: '',
+                description: 'Tiket presale dengan harga spesial',
+                badge_color: '#7C3AED',
+            },
+            {
+                name: 'Regular Party Pass',
+                seating_type: 'standing',
+                price: 100000,
+                capacity: 200,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: '',
+                description: 'Akses masuk ke area party',
+                badge_color: '#C20E2F',
+            },
+            {
+                name: 'VIP Table',
+                seating_type: 'free',
+                price: 500000,
+                capacity: 20,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: '',
+                description: 'Akses area VIP dan meja khusus',
+                badge_color: '#D97706',
+            },
+        ]);
+    }
+
+    function applyRunningTemplate() {
+        setRunningTemplateActive(true);
+        form.setData('category', 'Olahraga & Kebugaran');
+        form.setData('event_type', 'offline');
+        form.setData('seating_mode', 'zoned');
+        form.setData('tagline', 'Race 5K / 10K / Half Marathon');
+        form.setData('bib_enabled', true);
+        form.setData('bib_prefix', 'BIB-');
+        form.setData('bib_start', 1);
+        form.setData('bib_digits', 4);
+        form.setData('max_tickets_per_order', 1);
+        setZones([
+            {
+                name: '5K Fun Run',
+                seating_type: 'free',
+                price: 150000,
+                capacity: 500,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: '5K-',
+                description: 'Jarak 5 km + medali finisher',
+                badge_color: '#0EA5E9',
+            },
+            {
+                name: '10K',
+                seating_type: 'free',
+                price: 200000,
+                capacity: 300,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: '10K-',
+                description: 'Jarak 10 km + jersey + medali finisher',
+                badge_color: '#C20E2F',
+            },
+            {
+                name: 'Half Marathon 21K',
+                seating_type: 'free',
+                price: 350000,
+                capacity: 150,
+                seat_prefix: '',
+                seat_start: 1,
+                bib_prefix: 'HM-',
+                description: 'Jarak 21,1 km + jersey + medali finisher',
+                badge_color: '#0F172A',
             },
         ]);
     }
@@ -246,7 +364,9 @@ export default function Form({
             capacity: data.capacity === '' ? null : Number(data.capacity),
             min_age: data.min_age === '' ? null : Number(data.min_age),
             max_age: data.max_age === '' ? null : Number(data.max_age),
-            max_tickets_per_order: Number(data.max_tickets_per_order || 5),
+            max_tickets_per_order: data.bib_enabled ? 1 : Number(data.max_tickets_per_order || 5),
+            bib_start: Number(data.bib_start || 1),
+            bib_digits: Number(data.bib_digits || 4),
             zones_json: serializedZones,
         }));
         if (mode === 'edit' && event) {
@@ -513,6 +633,20 @@ export default function Form({
                                     </button>
                                     <button
                                         type="button"
+                                        onClick={applyPartyTemplate}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300"
+                                    >
+                                        Template Party
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={applyRunningTemplate}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300"
+                                    >
+                                        Template Running
+                                    </button>
+                                    <button
+                                        type="button"
                                         onClick={addZone}
                                         className="rounded-lg bg-[#C20E2F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#a00b26]"
                                     >
@@ -558,14 +692,25 @@ export default function Form({
                                 </label>
                                 <label className="block text-xs font-semibold text-slate-700">
                                     Maks Tiket / Order
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={20}
-                                        value={form.data.max_tickets_per_order}
-                                        onChange={(e) => form.setData('max_tickets_per_order', Number(e.target.value))}
-                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                                    />
+                                    {form.data.bib_enabled ? (
+                                        <span className="mt-1.5 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-600">
+                                            1 tiket per pesanan
+                                            <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
+                                                Dikunci otomatis karena setiap tiket mendapat nomor BIB.
+                                            </span>
+                                        </span>
+                                    ) : (
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={20}
+                                            value={form.data.max_tickets_per_order}
+                                            onChange={(e) =>
+                                                form.setData('max_tickets_per_order', Number(e.target.value))
+                                            }
+                                            className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                        />
+                                    )}
                                 </label>
                             </div>
 
@@ -670,6 +815,21 @@ export default function Form({
                                                     }}
                                                     className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                                                 />
+                                                {form.data.bib_enabled && (
+                                                    <input
+                                                        placeholder="Prefix BIB (5K- / HM-)"
+                                                        value={z.bib_prefix}
+                                                        onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setZones((prev) =>
+                                                                prev.map((it, i) =>
+                                                                    i === idx ? { ...it, bib_prefix: v } : it,
+                                                                ),
+                                                            );
+                                                        }}
+                                                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                    />
+                                                )}
                                                 <input
                                                     placeholder="Benefit / Catatan zona"
                                                     value={z.description}
@@ -688,6 +848,57 @@ export default function Form({
                                     ))}
                                 </div>
                             )}
+
+                            {runningTemplateActive && <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.bib_enabled}
+                                        onChange={(e) => form.setData('bib_enabled', e.target.checked)}
+                                    />
+                                    Buat nomor BIB otomatis untuk setiap peserta
+                                </label>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Nomor BIB dibuat sekali saat pendaftaran peserta dikonfirmasi (setelah lunas atau
+                                    gratis). Satu tiket = satu peserta, jadi maksimal tiket per pesanan dikunci ke 1.
+                                    Gunakan template Running untuk kategori lari dengan prefix BIB per jarak.
+                                </p>
+                                {form.data.bib_enabled && (
+                                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Prefix BIB Default
+                                            <input
+                                                value={form.data.bib_prefix}
+                                                onChange={(e) => form.setData('bib_prefix', e.target.value)}
+                                                placeholder="BIB-"
+                                                className="mt-1.5 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                            />
+                                        </label>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Nomor BIB Pertama
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={1000000}
+                                                value={form.data.bib_start}
+                                                onChange={(e) => form.setData('bib_start', Number(e.target.value))}
+                                                className="mt-1.5 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                            />
+                                        </label>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Jumlah Digit
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={8}
+                                                value={form.data.bib_digits}
+                                                onChange={(e) => form.setData('bib_digits', Number(e.target.value))}
+                                                className="mt-1.5 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                            />
+                                        </label>
+                                    </div>
+                                )}
+                            </div>}
                         </section>
 
                         {/* 5. Banner, Penyelenggara & Publikasi */}
@@ -776,8 +987,8 @@ export default function Form({
                             {form.processing
                                 ? 'Menyimpan...'
                                 : mode === 'edit'
-                                  ? 'Simpan Perubahan Event'
-                                  : 'Publikasikan Event Sekarang'}
+                                    ? 'Simpan Perubahan Event'
+                                    : 'Publikasikan Event Sekarang'}
                         </button>
                     </form>
 

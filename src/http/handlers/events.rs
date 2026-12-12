@@ -97,6 +97,7 @@ pub struct ZoneInput {
     pub capacity: Option<i32>,
     pub seat_prefix: Option<String>,
     pub seat_start: Option<i32>,
+    pub bib_prefix: Option<String>,
     pub description: Option<String>,
     pub badge_color: Option<String>,
 }
@@ -153,6 +154,13 @@ pub struct EventFormInput {
     pub is_refundable: Option<bool>,
     pub status: Option<String>,
     pub visibility: Option<String>,
+    pub bib_enabled: Option<bool>,
+    #[validate(max_length(16))]
+    pub bib_prefix: Option<String>,
+    #[validate(min_value(1), max_value(1_000_000))]
+    pub bib_start: Option<i32>,
+    #[validate(min_value(1), max_value(8))]
+    pub bib_digits: Option<i32>,
     #[validate(max_length(10000))]
     pub zones_json: Option<String>,
 }
@@ -249,6 +257,11 @@ fn sanitize_decimal_str(val: f64) -> String {
     format!("{:.2}", clamped)
 }
 
+fn code_list(raw: Option<&str>) -> Vec<String> {
+    raw.and_then(|value| serde_json::from_str::<Vec<String>>(value).ok())
+        .unwrap_or_default()
+}
+
 fn is_http_url(value: &str) -> bool {
     value
         .trim()
@@ -333,6 +346,16 @@ fn validate_event_form(form: &EventFormInput) -> laravel::Result<()> {
         }
     }
 
+    if form
+        .bib_prefix
+        .as_deref()
+        .map(str::trim)
+        .filter(|prefix| !prefix.is_empty())
+        .is_some_and(|prefix| !is_bib_prefix(prefix))
+    {
+        return Err(laravel::abort(422));
+    }
+
     let zones = parse_zones(form.zones_json.as_deref());
     if zones.len() > 100
         || zones.iter().any(|zone| {
@@ -347,6 +370,12 @@ fn validate_event_form(form: &EventFormInput) -> laravel::Result<()> {
                             .chars()
                             .all(|character| character.is_ascii_alphanumeric() || character == '-')
                 })
+                || zone
+                    .bib_prefix
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|prefix| !prefix.is_empty())
+                    .is_some_and(|prefix| prefix.len() > 16 || !is_bib_prefix(prefix))
                 || zone.seat_start.is_some_and(|seat| !(1..=1_000_000).contains(&seat))
                 || zone.badge_color.as_deref().is_some_and(|color| !is_hex_color(color))
                 || zone.price.is_some_and(|price| {
@@ -377,6 +406,12 @@ fn is_hex_color(value: &str) -> bool {
         return false;
     };
     hex.len() == 6 && hex::decode(hex).is_ok()
+}
+
+fn is_bib_prefix(value: &str) -> bool {
+    value
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
 }
 
 fn slugify(title: &str) -> String {
@@ -870,6 +905,20 @@ pub async fn store_event(
 
     let tagline = form.tagline.unwrap_or_default();
     let is_free = effective_price <= 0.0;
+    let bib_enabled = form.bib_enabled.unwrap_or(false);
+    let bib_prefix = form
+        .bib_prefix
+        .as_deref()
+        .map(str::trim)
+        .filter(|prefix| !prefix.is_empty())
+        .map(str::to_owned);
+    let bib_start = form.bib_start.unwrap_or(1).clamp(1, 1_000_000);
+    let bib_digits = form.bib_digits.unwrap_or(4).clamp(1, 8);
+    let max_tickets_per_order = if bib_enabled {
+        1
+    } else {
+        form.max_tickets_per_order.unwrap_or(5).clamp(1, 20)
+    };
 
     db::transaction(async |_| {
         let created = create!(Event {
@@ -903,10 +952,14 @@ pub async fn store_event(
             is_free,
             ticket_price: price_dec,
             capacity: total_capacity,
-            max_tickets_per_order: form.max_tickets_per_order.unwrap_or(5).clamp(1, 20),
+            max_tickets_per_order,
             is_refundable: form.is_refundable.unwrap_or(false),
             status,
             visibility,
+            bib_enabled,
+            bib_prefix,
+            bib_start,
+            bib_digits,
         })
         .await?;
 
@@ -933,6 +986,7 @@ pub async fn store_event(
                 capacity: z.capacity.filter(|c| *c > 0),
                 seat_prefix: z.seat_prefix.filter(|p| !p.trim().is_empty()),
                 seat_start: z.seat_start.unwrap_or(1).max(1),
+                bib_prefix: z.bib_prefix.map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()),
                 description: z.description.filter(|d| !d.trim().is_empty()),
                 badge_color,
             })
@@ -1047,6 +1101,20 @@ pub async fn update_event(
 
     let tagline = form.tagline.unwrap_or_else(|| event.tagline.clone());
     let is_free = effective_price <= 0.0;
+    let bib_enabled = form.bib_enabled.unwrap_or(event.bib_enabled);
+    let bib_prefix = form
+        .bib_prefix
+        .as_deref()
+        .map(str::trim)
+        .filter(|prefix| !prefix.is_empty())
+        .map(str::to_owned);
+    let bib_start = form.bib_start.unwrap_or(event.bib_start).clamp(1, 1_000_000);
+    let bib_digits = form.bib_digits.unwrap_or(event.bib_digits).clamp(1, 8);
+    let max_tickets_per_order = if bib_enabled {
+        1
+    } else {
+        form.max_tickets_per_order.unwrap_or(5).clamp(1, 20)
+    };
 
     db::transaction(async |_| {
         let event_id = event.id;
@@ -1106,10 +1174,14 @@ pub async fn update_event(
             is_free,
             ticket_price: price_dec,
             capacity: total_capacity,
-            max_tickets_per_order: form.max_tickets_per_order.unwrap_or(5).clamp(1, 20),
+            max_tickets_per_order,
             is_refundable: form.is_refundable.unwrap_or(false),
             status,
             visibility,
+            bib_enabled,
+            bib_prefix,
+            bib_start,
+            bib_digits,
         })
         .await?;
 
@@ -1149,6 +1221,7 @@ pub async fn update_event(
                             capacity: z.capacity.filter(|c| *c > 0),
                             seat_prefix: z.seat_prefix.filter(|p| !p.trim().is_empty()),
                             seat_start: z.seat_start.unwrap_or(1).max(1),
+                            bib_prefix: z.bib_prefix.map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()),
                             description: z.description.filter(|d| !d.trim().is_empty()),
                             badge_color,
                             is_active: true,
@@ -1166,6 +1239,7 @@ pub async fn update_event(
                 capacity: z.capacity.filter(|c| *c > 0),
                 seat_prefix: z.seat_prefix.filter(|p| !p.trim().is_empty()),
                 seat_start: z.seat_start.unwrap_or(1).max(1),
+                bib_prefix: z.bib_prefix.map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()),
                 description: z.description.filter(|d| !d.trim().is_empty()),
                 badge_color,
             })
@@ -1324,6 +1398,36 @@ pub async fn store_registration(
         .or_abort(404)?;
     let back_url = format!("/events/{}", event.slug);
     let quantity = form.quantity.unwrap_or(1);
+    let event_zones = EventZone::query()
+        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+        .get()
+        .await?;
+    let is_running_event = event.bib_enabled
+        || [
+            event.title.as_str(),
+            event.tagline.as_deref().unwrap_or(""),
+            event.category.as_str(),
+        ]
+        .iter()
+        .any(|value| {
+            let value = value.to_lowercase();
+            ["lari", "running", "marathon", "fun run", "5k", "10k", "21k"]
+                .iter()
+                .any(|keyword| value.contains(keyword))
+        })
+        || event_zones.iter().any(|zone| {
+            let name = zone.name.to_lowercase();
+            ["lari", "running", "marathon", "fun run", "5k", "10k", "21k"]
+                .iter()
+                .any(|keyword| name.contains(keyword))
+        });
+    if is_running_event && quantity > 1 {
+        inertia::flash(
+            "error",
+            "Event lari hanya menerima 1 tiket per pendaftaran. Silakan daftarkan peserta satu per satu dengan email berbeda.",
+        )?;
+        return Ok(Redirect::to(&back_url));
+    }
     if quantity > event.max_tickets_per_order.max(1) {
         inertia::flash(
             "error",
@@ -1393,10 +1497,16 @@ pub async fn store_registration(
     if total_value <= 0.0 {
         let confirmed = confirm_paid_registration(registration.id, None).await?;
         session.forget(&pending_session_key(event.id));
+        let bibs = code_list(confirmed.bib_numbers.as_deref());
+        let bib_note = if bibs.is_empty() {
+            String::new()
+        } else {
+            format!(" Nomor BIB Anda: {}.", bibs.join(", "))
+        };
         inertia::flash(
             "status",
             format!(
-                "Pendaftaran berhasil! Kode e-ticket Anda: {}. Salinan e-ticket dikirim ke email.",
+                "Pendaftaran berhasil! Kode e-ticket Anda: {}.{bib_note} Salinan e-ticket dikirim ke email.",
                 confirmed.ticket_code
             ),
         )?;
@@ -1490,23 +1600,55 @@ pub async fn attendees(
         registrations.retain(|r| r.status == query.status);
     }
 
+    if query.export == "bib" {
+        if !can_export {
+            return Err(laravel::abort(404));
+        }
+        let mut rows: Vec<(String, &EventRegistration)> = registrations
+            .iter()
+            .flat_map(|registration| {
+                code_list(registration.bib_numbers.as_deref())
+                    .into_iter()
+                    .map(move |bib| (bib, registration))
+            })
+            .collect();
+        rows.sort_by(|left, right| left.0.cmp(&right.0));
+
+        let esc = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
+        let mut csv = String::from("\u{FEFF}No,Nomor BIB,Nama,Email,No HP,Zona,Kode Tiket,Status Pembayaran\r\n");
+        for (idx, (bib, registration)) in rows.iter().enumerate() {
+            csv.push_str(&format!(
+                "{},{},{},{},{},{},{},{}\r\n",
+                idx + 1,
+                esc(bib),
+                esc(&registration.name),
+                esc(&registration.email),
+                esc(registration.phone.as_deref().unwrap_or("")),
+                esc(registration.zone_name.as_deref().unwrap_or("Reguler")),
+                esc(&registration.ticket_code),
+                esc(&registration.payment_status),
+            ));
+        }
+        let filename = format!("bib-{}.csv", event.slug);
+        return Ok(Response::new(csv).with_headers([
+            ("Content-Type", "text/csv; charset=UTF-8".to_owned()),
+            ("Content-Disposition", format!("attachment; filename=\"{filename}\"")),
+        ]));
+    }
+
     if query.export == "csv" {
         if !can_export {
             return Err(laravel::abort(404));
         }
         let mut csv = String::from(
-            "\u{FEFF}No,Nama,Email,No HP,Zona,Jumlah,Total,Nomor Kursi,Kode Tiket,Status Pembayaran,Status,Check-in,Tanggal Daftar\r\n",
+            "\u{FEFF}No,Nama,Email,No HP,Zona,Jumlah,Total,Nomor Kursi,Nomor BIB,Kode Tiket,Status Pembayaran,Status,Check-in,Tanggal Daftar\r\n",
         );
         for (idx, r) in registrations.iter().enumerate() {
-            let seats = r
-                .seat_numbers
-                .as_deref()
-                .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
-                .map(|s| s.join(" | "))
-                .unwrap_or_default();
+            let seats = code_list(r.seat_numbers.as_deref()).join(" | ");
+            let bibs = code_list(r.bib_numbers.as_deref()).join(" | ");
             let esc = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
             csv.push_str(&format!(
-                "{},{},{},{},{},{},{},{},{},{},{},{},{}\r\n",
+                "{},{},{},{},{},{},{},{},{},{},{},{},{},{}\r\n",
                 idx + 1,
                 esc(&r.name),
                 esc(&r.email),
@@ -1515,6 +1657,7 @@ pub async fn attendees(
                 r.quantity,
                 r.total_amount,
                 esc(&seats),
+                esc(&bibs),
                 esc(&r.ticket_code),
                 esc(&r.payment_status),
                 esc(&r.status),
@@ -1537,6 +1680,9 @@ pub async fn attendees(
         .filter(|r| r.status == "confirmed")
         .map(|r| r.total_amount.to_string().parse::<f64>().unwrap_or_default())
         .sum();
+    let has_bib = registrations
+        .iter()
+        .any(|registration| registration.bib_numbers.is_some());
     let registrations = registrations
         .iter()
         .map(|registration| {
@@ -1548,6 +1694,7 @@ pub async fn attendees(
                 "zone_name": registration.zone_name,
                 "quantity": registration.quantity,
                 "seat_numbers": registration.seat_numbers,
+                "bib_numbers": registration.bib_numbers,
                 "total_amount": if can_view_financials { registration.total_amount.to_string() } else { "0".to_owned() },
                 "ticket_code": registration.ticket_code,
                 "payment_status": registration.payment_status,
@@ -1558,7 +1705,7 @@ pub async fn attendees(
         })
         .collect::<Vec<_>>();
     let confirmed_revenue = if can_view_financials { confirmed_revenue } else { 0.0 };
-    let event_view = json!({ "slug": event.slug, "title": event.title });
+    let event_view = json!({ "slug": event.slug, "title": event.title, "bib_enabled": event.bib_enabled });
 
     Ok(inertia::render(
         "Events/Attendees",
@@ -1569,6 +1716,7 @@ pub async fn attendees(
             can_export,
             can_view_contacts,
             can_view_financials,
+            has_bib,
             stats => json!({
                 "confirmed_count": confirmed_count,
                 "pending_count": pending_count,
@@ -1605,6 +1753,7 @@ pub async fn check_in_station(
                 "ticket_code": registration.ticket_code,
                 "zone_name": registration.zone_name,
                 "quantity": registration.quantity,
+                "bib_numbers": registration.bib_numbers,
                 "status": registration.status,
                 "payment_status": registration.payment_status,
                 "checked_in_at": registration.checked_in_at,

@@ -60,6 +60,7 @@ pub struct EventTicketConfirmedMail {
     pub ticket_code: String,
     pub zone_name: String,
     pub seat_list: String,
+    pub bib_list: String,
     pub quantity: i32,
     pub total_formatted: String,
     pub event_url: String,
@@ -75,6 +76,13 @@ impl EventTicketConfirmedMail {
             .filter(|list| !list.is_empty())
             .map(|list| list.join(", "))
             .unwrap_or_else(|| "-".to_owned());
+        let bibs = reg
+            .bib_numbers
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+            .filter(|list| !list.is_empty())
+            .map(|list| list.join(", "))
+            .unwrap_or_default();
         let loc = event
             .venue_name
             .as_deref()
@@ -91,6 +99,7 @@ impl EventTicketConfirmedMail {
             ticket_code: reg.ticket_code.clone(),
             zone_name: reg.zone_name.clone().unwrap_or_else(|| "Reguler".to_owned()),
             seat_list: seats,
+            bib_list: bibs,
             quantity: reg.quantity,
             total_formatted: format_rupiah(total),
             event_url: format!("{app_url}/events/{}", event.slug),

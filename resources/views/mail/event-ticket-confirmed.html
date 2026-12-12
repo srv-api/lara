@@ -13,6 +13,7 @@
         <strong>Kode E-Ticket:</strong> {{ ticket_code }}<br>
         <strong>Zona / Kategori:</strong> {{ zone_name }}<br>
         <strong>Nomor Kursi:</strong> {{ seat_list }}<br>
+        {% if bib_list %}<strong>Nomor BIB:</strong> {{ bib_list }}<br>{% endif %}
         <strong>Jumlah Tiket:</strong> {{ quantity }}<br>
         <strong>Total Dibayar:</strong> {{ total_formatted }}<br>
         <strong>Jadwal Event:</strong> {{ event_date }}<br>

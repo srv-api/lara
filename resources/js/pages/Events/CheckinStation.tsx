@@ -6,6 +6,7 @@ type Ticket = {
     name: string;
     ticket_code: string;
     zone_name?: string | null;
+    bib_numbers?: string | null;
     quantity: number;
     status: string;
     payment_status: string;
@@ -82,6 +83,16 @@ export default function CheckinStation({
         setLookup((value) => value.trim());
     }
 
+    function bibList(raw?: string | null): string {
+        if (!raw) return '';
+        try {
+            const list = JSON.parse(raw);
+            return Array.isArray(list) ? list.join(', ') : '';
+        } catch {
+            return raw;
+        }
+    }
+
     return (
         <main className="min-h-screen bg-slate-50 text-slate-900">
             <Head title={`Mesin Check-in · ${event.title}`} />
@@ -111,7 +122,7 @@ export default function CheckinStation({
                     {lookup.trim() && <div className={`mt-5 rounded-xl border p-5 sm:p-6 ${!ticket || !eligible ? 'border-rose-200 bg-rose-50' : ticket.checked_in_at ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}>
                         {!ticket ? <div className="text-center"><p className="text-lg font-bold text-rose-800">Tiket tidak ditemukan</p><p className="mt-1 text-sm text-slate-600">Periksa kode atau pastikan tiket ini untuk event yang benar.</p></div> : <>
                             <div className="flex flex-col items-center text-center">
-                                <p className="font-mono text-xs text-slate-500">{ticket.ticket_code}</p><h2 className="mt-2 text-2xl font-bold text-slate-900">{ticket.name}</h2><p className="mt-1 text-sm text-slate-600">{ticket.zone_name || 'Reguler'} · {ticket.quantity} tiket</p>
+                                <p className="font-mono text-xs text-slate-500">{ticket.ticket_code}</p><h2 className="mt-2 text-2xl font-bold text-slate-900">{ticket.name}</h2><p className="mt-1 text-sm text-slate-600">{ticket.zone_name || 'Reguler'} · {ticket.quantity} tiket</p>{bibList(ticket.bib_numbers) && <p className="mt-1 font-mono text-sm font-bold text-slate-800">BIB: {bibList(ticket.bib_numbers)}</p>}
                                 {ticket.checked_in_at ? <span className="mt-4 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">SUDAH CHECK-IN</span> : eligible ? <span className="mt-4 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">TIKET VALID</span> : <span className="mt-4 rounded-full bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-800">BELUM VALID</span>}
                             </div>
                             {ticket.checked_in_at ? <p className="mt-5 border-t border-amber-200 pt-4 text-center text-sm text-amber-900">Kehadiran sudah tercatat. Check-in tidak dapat dibatalkan.</p> : eligible ? <button type="button" onClick={() => router.post(`/events/${event.slug}/attendees/${ticket.id}/check-in`)} className="mt-5 w-full rounded-xl bg-[#C20E2F] px-5 py-3.5 text-base font-bold text-white hover:bg-rose-800">Konfirmasi Check-in</button> : <p className="mt-5 border-t border-rose-200 pt-4 text-center text-sm text-rose-800">Tiket belum lunas atau belum terkonfirmasi.</p>}

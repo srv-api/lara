@@ -11,6 +11,7 @@ type Registration = {
     zone_name?: string | null;
     quantity: number;
     seat_numbers?: string | null;
+    bib_numbers?: string | null;
     total_amount: string | number;
     ticket_code: string;
     payment_status: string;
@@ -32,14 +33,16 @@ export default function Attendees({
     can_export,
     can_view_contacts,
     can_view_financials,
+    has_bib = false,
 }: {
-    event: { slug: string; title: string };
+    event: { slug: string; title: string; bib_enabled?: boolean };
     registrations: Registration[];
     selected_status?: string;
     stats: { confirmed_count: number; pending_count: number; checked_in_count: number; confirmed_revenue: number };
     can_export: boolean;
     can_view_contacts: boolean;
     can_view_financials: boolean;
+    has_bib?: boolean;
 }) {
     const [lookup, setLookup] = useState('');
     const [scanEnabled, setScanEnabled] = useState(false);
@@ -92,6 +95,16 @@ export default function Attendees({
         }
     }
 
+    function parseBibs(raw?: string | null): string {
+        if (!raw) return '';
+        try {
+            const list = JSON.parse(raw);
+            return Array.isArray(list) ? list.join(', ') : '';
+        } catch {
+            return raw;
+        }
+    }
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <Head title={`Peserta ${event.title} - petcah.`} />
@@ -114,6 +127,14 @@ export default function Attendees({
                             className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
                         >
                             Export Peserta (.csv)
+                        </a>
+                    )}
+                    {can_export && has_bib && (
+                        <a
+                            href={`/events/${event.slug}/attendees?export=bib`}
+                            className="rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-sky-700"
+                        >
+                            Export Nomor BIB (.csv)
                         </a>
                     )}
                     <Link
@@ -163,7 +184,7 @@ export default function Attendees({
                         <button type="button" onClick={() => { setScanMessage(''); setScanEnabled((value) => !value); }} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold">{scanEnabled ? 'Tutup kamera' : 'Scan barcode'}</button>
                     </div>
                     {scanEnabled && <div className="mt-3 grid gap-3 sm:grid-cols-[280px_1fr]"><video ref={video} muted playsInline className="aspect-video w-full rounded-xl bg-slate-900 object-cover" /><p className="self-center text-sm text-slate-600">{scanMessage || 'Izinkan akses kamera, lalu arahkan barcode tiket ke kamera.'}</p></div>}
-                    {lookup.trim() && (match ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-semibold">{match.name}</p><p className="font-mono text-xs text-slate-500">{match.ticket_code} · {match.status}</p></div>{match.checked_in_at ? <span className="text-sm font-semibold text-emerald-700">Sudah check-in · {formatDateTime(match.checked_in_at)}</span> : <button type="button" onClick={() => router.post(`/events/${event.slug}/attendees/${match.id}/check-in`)} className="rounded-lg bg-[#C20E2F] px-4 py-2 text-sm font-bold text-white">Konfirmasi check-in</button>}</div> : <p className="mt-3 text-sm text-amber-700">Kode tiket tidak ditemukan pada daftar peserta ini.</p>)}
+                    {lookup.trim() && (match ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-semibold">{match.name}</p><p className="font-mono text-xs text-slate-500">{match.ticket_code} · {match.status}</p>{parseBibs(match.bib_numbers) && <p className="mt-1 text-xs font-bold text-sky-700">BIB: {parseBibs(match.bib_numbers)}</p>}</div>{match.checked_in_at ? <span className="text-sm font-semibold text-emerald-700">Sudah check-in · {formatDateTime(match.checked_in_at)}</span> : <button type="button" onClick={() => router.post(`/events/${event.slug}/attendees/${match.id}/check-in`)} className="rounded-lg bg-[#C20E2F] px-4 py-2 text-sm font-bold text-white">Konfirmasi check-in</button>}</div> : <p className="mt-3 text-sm text-amber-700">Kode tiket tidak ditemukan pada daftar peserta ini.</p>)}
                 </section>
 
                 <div className="mt-6 flex gap-2">
@@ -222,6 +243,11 @@ export default function Attendees({
                                                     {r.zone_name || 'Reguler'} ({r.quantity}x)
                                                 </p>
                                                 <p className="text-slate-500">Kursi: {parseSeats(r.seat_numbers)}</p>
+                                                {parseBibs(r.bib_numbers) && (
+                                                    <p className="mt-1 font-bold text-sky-700">
+                                                        BIB: {parseBibs(r.bib_numbers)}
+                                                    </p>
+                                                )}
                                             </td>
                                             <td className="px-5 py-3 font-mono text-xs font-bold">{r.ticket_code}</td>
                                             {can_view_financials && (

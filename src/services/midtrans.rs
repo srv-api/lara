@@ -224,6 +224,11 @@ pub async fn confirm_paid_registration(
             .as_deref()
             .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
             .filter(|v| !v.is_empty());
+        let mut allocated_bibs: Option<Vec<String>> = reg
+            .bib_numbers
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+            .filter(|v| !v.is_empty());
 
         if let Some(zone_id) = reg.event_zone_id {
             if let Some(mut zone) = EventZone::query()
@@ -249,6 +254,9 @@ pub async fn confirm_paid_registration(
                         .collect::<Vec<_>>();
                     allocated_seats = Some(seats);
                 }
+                if allocated_bibs.is_none() {
+                    allocated_bibs = allocate_bib_numbers(&event, Some(&zone), qty);
+                }
                 let next_registered = zone.registered_count + qty;
                 update!(zone {
                     registered_count: next_registered,
@@ -266,6 +274,9 @@ pub async fn confirm_paid_registration(
                 let start_num = 1 + event.registrations_count.max(0);
                 let seats = (0..qty).map(|i| format!("A{:02}", start_num + i)).collect::<Vec<_>>();
                 allocated_seats = Some(seats);
+            }
+            if allocated_bibs.is_none() {
+                allocated_bibs = allocate_bib_numbers(&event, None, qty);
             }
         }
 
@@ -292,6 +303,7 @@ pub async fn confirm_paid_registration(
             .as_ref()
             .and_then(|s| serde_json::to_string(s).ok())
             .or_else(|| reg.seat_numbers.clone());
+        let bib_json: Option<String> = allocated_bibs.as_ref().and_then(|b| serde_json::to_string(b).ok());
         let raw_payload = payload.or_else(|| reg.payment_raw_response.clone());
         let payment_status = if reg.payment_type.as_deref() == Some("free") {
             "free"
@@ -306,6 +318,7 @@ pub async fn confirm_paid_registration(
             qr_url,
             qr_string,
             seat_numbers: seat_json,
+            bib_numbers: bib_json,
             payment_raw_response: raw_payload,
         })
         .await?;
@@ -324,6 +337,26 @@ pub async fn confirm_paid_registration(
     }
 
     Ok(updated_reg)
+}
+
+fn allocate_bib_numbers(event: &Event, zone: Option<&EventZone>, quantity: i32) -> Option<Vec<String>> {
+    if !event.bib_enabled {
+        return None;
+    }
+    let prefix = zone
+        .and_then(|zone| zone.bib_prefix.as_deref())
+        .or(event.bib_prefix.as_deref())
+        .map(str::trim)
+        .filter(|prefix| !prefix.is_empty())
+        .unwrap_or("BIB-");
+    let digits = usize::try_from(event.bib_digits.clamp(1, 8)).unwrap_or(4);
+    let start = i64::from(event.bib_start.max(1)) + i64::from(event.registrations_count.max(0));
+
+    Some(
+        (0..quantity.max(1))
+            .map(|offset| format!("{}{:0width$}", prefix, start + i64::from(offset), width = digits))
+            .collect(),
+    )
 }
 
 pub async fn fail_pending_registration(

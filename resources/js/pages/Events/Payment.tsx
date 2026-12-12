@@ -29,6 +29,7 @@ type PaymentProps = {
         total_amount: string | number;
         ticket_code: string;
         seat_numbers?: string | null;
+        bib_numbers?: string | null;
         status: string;
         payment_status: string;
         snap_token?: string | null;
@@ -45,6 +46,14 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
     const [seatNumbers, setSeatNumbers] = useState<string>(() => {
         try {
             const parsed = registration.seat_numbers ? JSON.parse(registration.seat_numbers) : [];
+            return Array.isArray(parsed) ? parsed.join(', ') : '';
+        } catch {
+            return '';
+        }
+    });
+    const [bibNumbers, setBibNumbers] = useState<string>(() => {
+        try {
+            const parsed = registration.bib_numbers ? JSON.parse(registration.bib_numbers) : [];
             return Array.isArray(parsed) ? parsed.join(', ') : '';
         } catch {
             return '';
@@ -76,6 +85,14 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
                     try {
                         const arr = typeof data.seat_numbers === 'string' ? JSON.parse(data.seat_numbers) : data.seat_numbers;
                         if (Array.isArray(arr)) setSeatNumbers(arr.join(', '));
+                    } catch {
+                        // ignore
+                    }
+                }
+                if (data.bib_numbers) {
+                    try {
+                        const arr = typeof data.bib_numbers === 'string' ? JSON.parse(data.bib_numbers) : data.bib_numbers;
+                        if (Array.isArray(arr)) setBibNumbers(arr.join(', '));
                     } catch {
                         // ignore
                     }
@@ -148,6 +165,12 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
                                 <p className="mt-2 flex justify-between">
                                     <span className="text-slate-600">Nomor Kursi</span>
                                     <span className="font-mono font-bold text-slate-900">{seatNumbers}</span>
+                                </p>
+                            )}
+                            {bibNumbers && (
+                                <p className="mt-2 flex justify-between">
+                                    <span className="text-slate-600">Nomor BIB</span>
+                                    <span className="font-mono font-bold text-sky-700">{bibNumbers}</span>
                                 </p>
                             )}
                         </div>

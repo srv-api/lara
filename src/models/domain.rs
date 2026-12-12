@@ -281,6 +281,13 @@ pub struct Event {
     pub dress_code: Option<String>,
     pub terms_conditions: Option<String>,
     pub tags: Option<String>,
+    #[default]
+    pub bib_enabled: bool,
+    pub bib_prefix: Option<String>,
+    #[default]
+    pub bib_start: i32,
+    #[default]
+    pub bib_digits: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -327,6 +334,7 @@ pub struct EventZone {
     pub reserved_count: i32,
     pub seat_prefix: Option<String>,
     pub seat_start: Option<i32>,
+    pub bib_prefix: Option<String>,
     pub description: Option<String>,
     #[default]
     pub badge_color: String,
@@ -352,6 +360,7 @@ pub struct EventRegistration {
     #[default]
     pub total_amount: Decimal,
     pub seat_numbers: Option<String>,
+    pub bib_numbers: Option<String>,
     pub name: String,
     pub email: String,
     pub phone: Option<String>,

@@ -62,6 +62,7 @@ pub fn routes(route: &mut Router) {
     route.get("/refund", pages::refund);
     route.get("/refund-policy", pages::refund);
     route.get("/blog", pages::blog);
+    route.get("/blog/cara-mudah-buat-event-di-petcah-com", pages::blog_show);
     route.get("/overlays", pages::overlays);
     route.get("/docs", pages::docs);
     route

@@ -46,6 +46,7 @@ type EventDetail = {
     max_tickets_per_order: number;
     is_refundable: boolean;
     status: string;
+    bib_enabled: boolean;
 };
 
 type PendingOrder = {
@@ -98,6 +99,9 @@ export default function Show({
 
     const activeZone = zones.find((z) => z.id === selectedZoneId);
     const unitPrice = activeZone ? Number(activeZone.price) : Number(event.ticket_price);
+    const isRunningEvent = event.bib_enabled || /lari|running|marathon|fun run|\b\d+k\b/i.test(
+        `${event.title} ${event.tagline ?? ''} ${event.category} ${zones.map((zone) => zone.name).join(' ')}`,
+    );
     const totalPrice = unitPrice * Number(form.data.quantity || 1);
     const ageRestricted = !['all', 'kids'].includes(event.age_restriction);
     const closed = event.status !== 'published' || sales_not_started || sales_ended;
@@ -107,7 +111,7 @@ export default function Show({
         form.transform((data) => ({
             ...data,
             zone_id: selectedZoneId,
-            quantity: Number(data.quantity || 1),
+            quantity: isRunningEvent ? 1 : Number(data.quantity || 1),
             attendee_age: data.attendee_age ? Number(data.attendee_age) : null,
         }));
         form.post(`/events/${event.slug}/register`);
@@ -338,6 +342,13 @@ export default function Show({
                                     </div>
                                 )}
 
+                                {event.bib_enabled && (
+                                    <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-semibold text-sky-900">
+                                        Nomor BIB peserta dibuat otomatis untuk setiap tiket setelah pendaftaran
+                                        dikonfirmasi. Event ini menerima 1 peserta per pendaftaran.
+                                    </div>
+                                )}
+
                                 <div className="mt-5 space-y-3.5">
                                     <label className="block text-xs font-semibold text-slate-700">
                                         Nama Lengkap *
@@ -370,18 +381,25 @@ export default function Show({
                                                 className="mt-1 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
                                             />
                                         </label>
-                                        <label className="block text-xs font-semibold text-slate-700">
-                                            Jumlah Tiket
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                max={event.max_tickets_per_order}
-                                                disabled={closed}
-                                                value={form.data.quantity}
-                                                onChange={(e) => form.setData('quantity', Number(e.target.value))}
-                                                className="mt-1 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
-                                            />
-                                        </label>
+                                        {isRunningEvent ? (
+                                            <div>
+                                                <span className="text-xs font-semibold text-slate-700">Jumlah Tiket</span>
+                                                <p className="mt-2 text-sm font-bold text-slate-900">1 tiket</p>
+                                            </div>
+                                        ) : (
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                Jumlah Tiket
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={event.max_tickets_per_order}
+                                                    disabled={closed}
+                                                    value={form.data.quantity}
+                                                    onChange={(e) => form.setData('quantity', Number(e.target.value))}
+                                                    className="mt-1 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                />
+                                            </label>
+                                        )}
                                     </div>
 
                                     {ageRestricted && (

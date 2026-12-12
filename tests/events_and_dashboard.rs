@@ -267,3 +267,158 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn running_event_assigns_sequential_bib_numbers_per_category(app: Application) -> laravel::Result<()> {
+    let creator = create!(User {
+        name: "racedirector",
+        email: "race@test.local",
+        password: "password",
+    })
+    .await?;
+    create!(UserKyc {
+        user_id: creator.id,
+        full_name: "Race Director",
+        nik: "3171234567890002",
+        ktp_path: "kyc/ktp.png",
+        npwp_number: "123456789012346",
+        npwp_path: "kyc/npwp.png",
+        status: "approved",
+    })
+    .await?;
+
+    let zones_json = serde_json::to_string(&json!([
+        {
+            "name": "5K Fun Run",
+            "seating_type": "free",
+            "price": 0,
+            "capacity": 50,
+            "bib_prefix": "5K-"
+        },
+        {
+            "name": "10K",
+            "seating_type": "free",
+            "price": 0,
+            "capacity": 50,
+            "bib_prefix": "10K-"
+        }
+    ]))?;
+
+    app.post("/events")
+        .acting_as(&creator)
+        .json(&json!({
+            "title": "Petcah Race 2026",
+            "category": "Olahraga & Kebugaran",
+            "event_type": "offline",
+            "starts_at": "2026-12-28T06:00:00Z",
+            "venue_name": "GBK",
+            "city": "Jakarta",
+            "status": "published",
+            "visibility": "public",
+            "bib_enabled": true,
+            "bib_prefix": "BIB-",
+            "bib_start": 100,
+            "bib_digits": 5,
+            "zones_json": zones_json,
+        }))
+        .await
+        .assert_redirect_to("/events/my-events");
+
+    let event = Event::query()
+        .filter(Event::slug.eq("petcah-race-2026"))
+        .first()
+        .await?
+        .expect("running event created");
+    assert!(event.bib_enabled);
+    assert_eq!(event.bib_start, 100);
+    assert_eq!(event.bib_digits, 5);
+    assert_eq!(event.max_tickets_per_order, 1);
+
+    let zones = EventZone::query()
+        .filter(EventZone::event_id.eq(event.id))
+        .order_by(EventZone::price)
+        .get()
+        .await?;
+    let five_k = zones.iter().find(|zone| zone.name == "5K Fun Run").unwrap();
+    let ten_k = zones.iter().find(|zone| zone.name == "10K").unwrap();
+    assert_eq!(five_k.bib_prefix.as_deref(), Some("5K-"));
+    assert_eq!(ten_k.bib_prefix.as_deref(), Some("10K-"));
+
+    app.post(format!("/events/{}/register", event.slug))
+        .json(&json!({
+            "name": "Pelari Pertama",
+            "email": "pelari1@test.local",
+            "zone_id": five_k.id,
+            "quantity": 1
+        }))
+        .await
+        .assert_redirect_to("/events/petcah-race-2026");
+
+    app.post(format!("/events/{}/register", event.slug))
+        .json(&json!({
+            "name": "Pelari Kedua",
+            "email": "pelari2@test.local",
+            "zone_id": five_k.id,
+            "quantity": 1
+        }))
+        .await
+        .assert_redirect_to("/events/petcah-race-2026");
+
+    app.post(format!("/events/{}/register", event.slug))
+        .json(&json!({
+            "name": "Pelari Ketiga",
+            "email": "pelari3@test.local",
+            "zone_id": ten_k.id,
+            "quantity": 1
+        }))
+        .await
+        .assert_redirect_to("/events/petcah-race-2026");
+
+    app.post(format!("/events/{}/register", event.slug))
+        .json(&json!({
+            "name": "Pelari Borongan",
+            "email": "pelari4@test.local",
+            "zone_id": five_k.id,
+            "quantity": 2
+        }))
+        .await
+        .assert_redirect_to("/events/petcah-race-2026");
+
+    assert!(
+        EventRegistration::first_where(EventRegistration::email.eq("pelari4@test.local"))
+            .await?
+            .is_none(),
+        "multi-ticket registration must be rejected for BIB events"
+    );
+    let event_after_rejection = Event::find(event.id).await?.expect("event still exists");
+    assert_eq!(event_after_rejection.registrations_count, 3);
+    assert_eq!(event_after_rejection.reserved_count, 0);
+
+    let first = EventRegistration::first_where(EventRegistration::email.eq("pelari1@test.local"))
+        .await?
+        .expect("first registration");
+    assert_eq!(first.payment_status, "free");
+    assert_eq!(first.bib_numbers.as_deref(), Some("[\"5K-00100\"]"));
+
+    let second = EventRegistration::first_where(EventRegistration::email.eq("pelari2@test.local"))
+        .await?
+        .expect("second registration");
+    assert_eq!(second.bib_numbers.as_deref(), Some("[\"5K-00101\"]"));
+
+    let third = EventRegistration::first_where(EventRegistration::email.eq("pelari3@test.local"))
+        .await?
+        .expect("third registration");
+    assert_eq!(third.bib_numbers.as_deref(), Some("[\"10K-00102\"]"));
+
+    let bib_export = app
+        .get(format!("/events/{}/attendees?export=bib", event.slug))
+        .acting_as(&creator)
+        .follow_redirects()
+        .await;
+    bib_export.assert_ok();
+    let bib_csv = bib_export.text();
+    assert!(bib_csv.contains("5K-00100") && bib_csv.contains("5K-00101") && bib_csv.contains("10K-00102"));
+    assert!(!bib_csv.contains("Pelari Borongan"));
+
+    Ok(())
+}
