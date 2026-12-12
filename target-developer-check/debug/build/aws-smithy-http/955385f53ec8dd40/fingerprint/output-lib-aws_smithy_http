@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["bytes_utils","futures_util","http_body_1x","http_body_util","pin_project_lite"]}

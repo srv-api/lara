@@ -1,0 +1,559 @@
+use laravel::auth::{Access, policy};
+use laravel::model::model;
+use laravel::numeric::Decimal;
+use laravel::time::Timestamp;
+use serde_json::Value;
+
+use crate::models::User;
+
+#[model]
+pub struct Link {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+    pub slug: String,
+    pub url: String,
+    pub description: Option<String>,
+    pub thumbnail: Option<String>,
+    pub expires_at: Option<Timestamp>,
+    #[default]
+    pub clicks: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Product {
+    pub id: i64,
+    pub user_id: i64,
+    pub name: String,
+    pub price: Decimal,
+    pub description: Option<String>,
+    pub image: Option<String>,
+    pub url: Option<String>,
+    #[default]
+    pub button_text: String,
+    #[default]
+    pub is_active: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Transaction {
+    pub id: i64,
+    pub user_id: i64,
+    #[column("type")]
+    pub transaction_type: String,
+    pub title: String,
+    pub category: Option<String>,
+    pub amount: i64,
+    pub transaction_date: laravel::time::civil::Date,
+    pub note: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct PaymentAccount {
+    pub id: i64,
+    pub user_id: i64,
+    #[column("type")]
+    pub account_type: String,
+    pub provider: Option<String>,
+    pub account_identifier: String,
+    pub account_name: Option<String>,
+    #[default]
+    pub is_primary: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Subscription {
+    pub id: i64,
+    pub user_id: i64,
+    #[default]
+    pub plan_name: String,
+    pub amount: Decimal,
+    #[default]
+    pub currency: String,
+    #[default]
+    pub status: String,
+    #[default]
+    pub payment_gateway: String,
+    pub payer_id: Option<String>,
+    pub payer_email: Option<String>,
+    pub payment_details: Option<Value>,
+    pub starts_at: Option<Timestamp>,
+    pub expires_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommunityPost {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+    pub slug: String,
+    pub body: String,
+    #[default]
+    pub category: String,
+    #[default]
+    pub score: i32,
+    #[default]
+    pub upvotes_count: i32,
+    #[default]
+    pub downvotes_count: i32,
+    #[default]
+    pub comments_count: i32,
+    #[default]
+    pub views_count: i32,
+    #[default]
+    pub is_pinned: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommunityPostVote {
+    pub id: i64,
+    pub post_id: i64,
+    pub user_id: i64,
+    pub vote: i8,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommunityComment {
+    pub id: i64,
+    pub post_id: i64,
+    pub user_id: i64,
+    pub parent_id: Option<i64>,
+    pub body: String,
+    #[default]
+    pub score: i32,
+    #[default]
+    pub upvotes_count: i32,
+    #[default]
+    pub downvotes_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommunityCommentVote {
+    pub id: i64,
+    pub comment_id: i64,
+    pub user_id: i64,
+    pub vote: i8,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct ObsOverlay {
+    pub id: i64,
+    pub user_id: i64,
+    pub token: String,
+    #[default]
+    pub theme: String,
+    #[default]
+    pub layout: String,
+    #[default]
+    pub accent_color: String,
+    #[default]
+    pub position: String,
+    pub status_badge: Option<String>,
+    pub headline: Option<String>,
+    pub subtext: Option<String>,
+    pub ticker_text: Option<String>,
+    #[column("show_Creator")]
+    #[default]
+    pub show_creator: bool,
+    #[default]
+    pub show_links: bool,
+    #[default]
+    pub show_qr: bool,
+    #[default]
+    pub show_ticker: bool,
+    #[default]
+    pub show_goal: bool,
+    pub goal_title: Option<String>,
+    #[default]
+    pub goal_current: i32,
+    #[default]
+    pub goal_target: i32,
+    #[default]
+    pub media_share_enabled: bool,
+    pub media_share_types: Option<Value>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Tip {
+    pub id: i64,
+    pub user_id: i64,
+    pub order_id: String,
+    #[default]
+    pub donor_name: String,
+    pub donor_email: Option<String>,
+    pub amount: i32,
+    pub message: Option<String>,
+    #[default]
+    pub payment_type: String,
+    #[default]
+    pub status: String,
+    pub snap_token: Option<String>,
+    pub snap_redirect_url: Option<String>,
+    pub media_type: Option<String>,
+    pub media_url: Option<String>,
+    pub media_start_seconds: Option<i32>,
+    pub media_duration_seconds: Option<i32>,
+    #[default]
+    pub is_priority: bool,
+    pub qr_string: Option<String>,
+    pub qr_url: Option<String>,
+    #[default]
+    pub shown_on_overlay: bool,
+    pub shown_at: Option<Timestamp>,
+    pub raw_response: Option<Value>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Event {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+    pub slug: String,
+    pub tagline: String,
+    pub description: Option<String>,
+    #[default]
+    pub category: String,
+    #[default]
+    pub event_type: String,
+    pub starts_at: Timestamp,
+    pub ends_at: Option<Timestamp>,
+    #[default]
+    pub timezone: String,
+    pub location: Option<String>,
+    pub meeting_url: Option<String>,
+    pub banner_url: Option<String>,
+    pub organizer_name: Option<String>,
+    pub organizer_contact: Option<String>,
+    pub capacity: Option<i32>,
+    #[default]
+    pub is_free: bool,
+    #[default]
+    pub ticket_price: Decimal,
+    #[default]
+    pub status: String,
+    #[default]
+    pub registrations_count: i32,
+    #[default]
+    pub reserved_count: i32,
+    #[default]
+    pub views_count: i32,
+    #[default]
+    pub age_restriction: String,
+    pub min_age: Option<i32>,
+    pub max_age: Option<i32>,
+    #[default]
+    pub require_id_verification: bool,
+    #[default]
+    pub seating_mode: String,
+    pub venue_name: Option<String>,
+    pub city: Option<String>,
+    pub maps_url: Option<String>,
+    pub sales_starts_at: Option<Timestamp>,
+    pub sales_ends_at: Option<Timestamp>,
+    #[default]
+    pub max_tickets_per_order: i32,
+    #[default]
+    pub is_refundable: bool,
+    #[default]
+    pub visibility: String,
+    pub dress_code: Option<String>,
+    pub terms_conditions: Option<String>,
+    pub tags: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventMember {
+    pub id: i64,
+    pub event_id: i64,
+    pub user_id: i64,
+    pub role: String,
+    pub invited_by: Option<i64>,
+    pub expires_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventInvitation {
+    pub id: i64,
+    pub event_id: i64,
+    pub email: String,
+    pub role: String,
+    pub token_hash: String,
+    pub status: String,
+    pub expires_at: Timestamp,
+    pub invited_by: Option<i64>,
+    pub accepted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventZone {
+    pub id: i64,
+    pub event_id: i64,
+    pub name: String,
+    #[default]
+    pub seating_type: String,
+    pub price: Decimal,
+    pub capacity: Option<i32>,
+    #[default]
+    pub registered_count: i32,
+    #[default]
+    pub reserved_count: i32,
+    pub seat_prefix: Option<String>,
+    pub seat_start: Option<i32>,
+    pub description: Option<String>,
+    #[default]
+    pub badge_color: String,
+    #[default]
+    pub sort_order: i32,
+    #[default]
+    pub is_active: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventRegistration {
+    pub id: i64,
+    pub event_id: i64,
+    pub user_id: Option<i64>,
+    pub event_zone_id: Option<i64>,
+    pub zone_name: Option<String>,
+    #[default]
+    pub quantity: i32,
+    #[default]
+    pub unit_price: Decimal,
+    #[default]
+    pub total_amount: Decimal,
+    pub seat_numbers: Option<String>,
+    pub name: String,
+    pub email: String,
+    pub phone: Option<String>,
+    pub attendee_age: Option<i32>,
+    pub notes: Option<String>,
+    pub ticket_code: String,
+    #[default]
+    pub status: String,
+    pub checked_in_at: Option<Timestamp>,
+    pub order_id: Option<String>,
+    #[default]
+    pub payment_status: String,
+    pub payment_type: Option<String>,
+    pub snap_token: Option<String>,
+    pub snap_redirect_url: Option<String>,
+    pub qr_string: Option<String>,
+    pub qr_url: Option<String>,
+    pub paid_at: Option<Timestamp>,
+    pub payment_raw_response: Option<Value>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventPromoCode {
+    pub id: i64,
+    pub event_id: i64,
+    pub campaign_name: String,
+    pub code: String,
+    pub discount_type: String,
+    pub discount_value: Decimal,
+    pub attendee_name: Option<String>,
+    pub attendee_phone: Option<String>,
+    pub used_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct UserKyc {
+    pub id: i64,
+    pub user_id: i64,
+    pub full_name: String,
+    #[serde(skip)]
+    pub nik: String,
+    pub ktp_path: String,
+    #[serde(skip)]
+    pub npwp_number: String,
+    pub npwp_path: String,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+    #[default]
+    pub status: String,
+    pub rejection_reason: Option<String>,
+    pub reviewed_by: Option<i64>,
+    pub face_path: Option<String>,
+    pub submitted_at: Option<Timestamp>,
+    pub reviewed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventWithdrawal {
+    pub id: i64,
+    pub user_id: i64,
+    pub event_id: i64,
+    pub amount: i64,
+    pub bank_provider: String,
+    pub bank_account_identifier: String,
+    pub bank_account_name: String,
+    #[default]
+    pub status: String,
+    pub admin_note: Option<String>,
+    pub processed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model(table = "personal_access_tokens")]
+pub struct PersonalAccessToken {
+    pub id: i64,
+    pub tokenable_type: String,
+    pub tokenable_id: i64,
+    pub name: String,
+    #[serde(skip)]
+    pub token: String,
+    pub abilities: Option<String>,
+    pub last_used_at: Option<Timestamp>,
+    pub expires_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+pub struct LinkPolicy;
+
+#[policy]
+impl LinkPolicy {
+    pub fn manage(user: &User, link: &Link) -> Access {
+        if user.id == link.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+}
+
+pub struct ProductPolicy;
+
+#[policy]
+impl ProductPolicy {
+    pub fn manage(user: &User, product: &Product) -> Access {
+        if user.id == product.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+}
+
+pub struct TransactionPolicy;
+
+#[policy]
+impl TransactionPolicy {
+    pub fn view(user: &User, transaction: &Transaction) -> Access {
+        if user.id == transaction.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+}
+
+pub struct UserKycPolicy;
+
+#[policy]
+impl UserKycPolicy {
+    pub fn review(user: &User) -> bool {
+        user.is_superadmin()
+    }
+
+    pub fn view_document(user: &User, kyc: &UserKyc) -> Access {
+        if user.id == kyc.user_id || user.is_superadmin() {
+            Access::allow()
+        } else {
+            Access::deny("Anda tidak memiliki akses ke dokumen ini.")
+        }
+    }
+}
+
+pub struct EventPolicy;
+
+#[policy]
+impl EventPolicy {
+    pub fn manage(user: &User, event: &Event) -> Access {
+        if user.id == event.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+}
+
+pub struct EventWithdrawalPolicy;
+
+#[policy]
+impl EventWithdrawalPolicy {
+    pub fn manage(user: &User, withdrawal: &EventWithdrawal) -> Access {
+        if user.id == withdrawal.user_id || user.is_superadmin() {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+
+    pub fn review(user: &User) -> bool {
+        user.is_superadmin()
+    }
+}
+
+pub struct CommunityPostPolicy;
+
+#[policy]
+impl CommunityPostPolicy {
+    pub fn delete(user: &User, post: &CommunityPost) -> Access {
+        if user.id == post.user_id || user.is_superadmin() {
+            Access::allow()
+        } else {
+            Access::deny("Anda tidak berhak menghapus postingan ini.")
+        }
+    }
+}
+
+pub struct CommunityCommentPolicy;
+
+#[policy]
+impl CommunityCommentPolicy {
+    pub fn delete(user: &User, comment: &CommunityComment) -> Access {
+        if user.id == comment.user_id || user.is_superadmin() {
+            Access::allow()
+        } else {
+            Access::deny("Anda tidak berhak menghapus komentar ini.")
+        }
+    }
+}

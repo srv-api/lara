@@ -1,0 +1,11 @@
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\winx/59dba788b1809510\out\winx-59dba788b1809510.d: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\cvt.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\file.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\ntdll.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\time.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\mod.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\file.rs
+
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\winx/59dba788b1809510\out\libwinx-59dba788b1809510.rmeta: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\cvt.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\file.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\ntdll.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\time.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\mod.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\file.rs
+
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\lib.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\cvt.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\file.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\ntdll.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\time.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\mod.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\winx-0.36.5\src\winapi_util\file.rs:

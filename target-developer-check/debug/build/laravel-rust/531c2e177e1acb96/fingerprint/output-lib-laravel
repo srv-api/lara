@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["anyhow","aws_sdk_sqs","aws_smithy_http_client","bcrypt","clap","fake","hmac","laravel_client","minijinja","rustls","sqlx","ulid","vite"]}

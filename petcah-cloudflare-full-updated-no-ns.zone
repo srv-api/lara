@@ -1,0 +1,24 @@
+; Full petcah.com zone based on the supplied Cloudflare export, updated for CloudKilat email.
+; Cloudflare controls the apex SOA and assigned NS records; apex NS lines are omitted.
+; MX, SPF, DMARC, ACME and Google verification records are preserved.
+;
+petcah.com. 3600 IN SOA curt.ns.cloudflare.com. dns.cloudflare.com. 2054862771 10000 2400 604800 3600
+petcah.com. 1 IN A 103.41.204.148 ; cf_tags=cf-proxied:true
+mail.petcah.com. 1 IN A 103.41.206.112 ; cf_tags=cf-proxied:false
+smtp.petcah.com. 1 IN A 103.41.206.112 ; cf_tags=cf-proxied:false
+webmail.petcah.com. 1 IN A 103.41.204.148 ; cf_tags=cf-proxied:false
+www.petcah.com. 1 IN CNAME petcah.com. ; cf_tags=cf-proxied:true
+autoconfig.petcah.com. 3600 IN CNAME mail.petcah.com. ; cf_tags=cf-proxied:false
+autodiscover.petcah.com. 3600 IN CNAME mail.petcah.com. ; cf_tags=cf-proxied:false
+petcah.com. 1 IN MX 10 mail.petcah.com.
+_acme-challenge.petcah.com. 1 IN TXT "UvYKj5FC_7MOfTh4JFB7Coc3_jRSRdQrDk7CpvE0P04"
+default._domainkey.petcah.com. 1 IN TXT "v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtH5cyfDLZr8CaLeoJltrIuvs8LOj6NXNAQAdFd5v7zvV0pD+LuVfRn5LVJxdHIq/C1vxS882XBni9rDN0V1GEaIOt821N1cn6+7+j6Qt6FRE6F1o+3klr/fNbMPv/G2uhZVIoL8HfT44GS29o" "XMMIy3pEo0o0wPEkgqK+JS6jqJzTLLEmQb9WsmibR4H+c7PP7UuvbeAG9AowSY0yaMrxVCuDwHtp+IWx0vN7FGHkRbrmA8j3LYCrMBf3pbnFN5we56qJ6uZ76eJZPJWL9H7fGBcCo62b/t03lNTnRMdp7MCc6LcHUs3wYDgVlmcUsuGC6NNDUKGkdNLCepvngB6fQIDA" "QAB;"
+_domainkey.petcah.com. 3600 IN TXT "o=-"
+_dmarc.petcah.com. 1 IN TXT "v=DMARC1; p=quarantine; adkim=s; aspf=s"
+petcah.com. 3600 IN TXT "v=spf1 +a +mx ip4:103.41.206.110/32 ip4:103.41.206.111/32 ip4:103.41.206.112/32 ip4:103.41.206.123/32 ip4:103.41.206.160/32 ip4:103.41.206.162/32 ip4:103.41.206.163/32 ip4:103.41.204.140/32 ip4:103.41.204.144/32 ip4:103.41.204.148/32 ip4:103.41.204.156/32" " ip4:103.41.204.168/32 ip4:103.41.205.174/32 ip4:103.41.205.178/32 include:_spf.reach.hostinger.com -all"
+petcah.com. 3600 IN TXT "google-site-verification=cwvLSYzRg50tdg5CYSD6jKPSVSRtTvRvFZnI5uuo7Bc"
+_tbd-verify.petcah.com. 1 IN TXT "techbasedirectory-claim"
+_imaps._tcp.petcah.com. 3600 IN SRV 0 0 993 mail.petcah.com.
+_pop3s._tcp.petcah.com. 3600 IN SRV 0 0 995 mail.petcah.com.
+_smtps._tcp.petcah.com. 3600 IN SRV 0 0 465 mail.petcah.com.
+

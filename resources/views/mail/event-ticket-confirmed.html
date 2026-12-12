@@ -1,0 +1,23 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>E-Ticket Anda Telah Terbit</h1>
+    <p>Halo <strong>{{ attendee_name }}</strong>,</p>
+    <p>
+        Pembayaran tiket Anda untuk <strong>{{ event_title }}</strong> telah dikonfirmasi.
+        Simpan e-ticket di bawah ini dan tunjukkan saat check-in di lokasi acara.
+    </p>
+
+    {% call mail.panel() %}
+        <strong>Kode E-Ticket:</strong> {{ ticket_code }}<br>
+        <strong>Zona / Kategori:</strong> {{ zone_name }}<br>
+        <strong>Nomor Kursi:</strong> {{ seat_list }}<br>
+        <strong>Jumlah Tiket:</strong> {{ quantity }}<br>
+        <strong>Total Dibayar:</strong> {{ total_formatted }}<br>
+        <strong>Jadwal Event:</strong> {{ event_date }}<br>
+        <strong>Lokasi:</strong> {{ event_location }}
+    {% endcall %}
+
+    {{ mail.button("Lihat Halaman Event", event_url) }}
+{% endblock %}

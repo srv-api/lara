@@ -1,0 +1,8 @@
+C:\Users\Lenovo\Documents\lara\target-developer-check\debug\build\aws-smithy-query/380cc2ab07cd8a4b\out\aws_smithy_query-380cc2ab07cd8a4b.d: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\mod.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\serializer.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\protocol.rs
+
+C:\Users\Lenovo\Documents\lara\target-developer-check\debug\build\aws-smithy-query/380cc2ab07cd8a4b\out\libaws_smithy_query-380cc2ab07cd8a4b.rmeta: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\mod.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\serializer.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\protocol.rs
+
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\lib.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\mod.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\codec\serializer.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\aws-smithy-query-0.64.0\src\protocol.rs:

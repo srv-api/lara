@@ -1,0 +1,10 @@
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\crypto-common/b5cada3f5db777f9\out\crypto_common-b5cada3f5db777f9.d: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\hazmat.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\generate.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\../README.md
+
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\crypto-common/b5cada3f5db777f9\out\libcrypto_common-b5cada3f5db777f9.rlib: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\hazmat.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\generate.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\../README.md
+
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\crypto-common/b5cada3f5db777f9\out\libcrypto_common-b5cada3f5db777f9.rmeta: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\hazmat.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\generate.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\../README.md
+
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\lib.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\hazmat.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\generate.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crypto-common-0.2.2\src\../README.md:

@@ -1,0 +1,12 @@
+; Petcah.com email records to import into Cloudflare.
+; This is a partial zone file: it only adds email records missing from the supplied Cloudflare list,
+; and publishes the current DKIM key shown in CloudKilat.
+$ORIGIN petcah.com.
+$TTL 3600
+default._domainkey. 3600 IN TXT "v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtH5cyfDLZr8CaLeoJltrIuvs8LOj6NXNAQAdFd5v7zvV0pD+LuVfRn5LVJxdHIq/C1vxS882XBni9rDN0V1GEaIOt821N1cn6+7+j6Qt6FRE6F1o+3klr/fNbMPv/G2uhZVIoL8HfT44GS29o" "XMMIy3pEo0o0wPEkgqK+JS6jqJzTLLEmQb9WsmibR4H+c7PP7UuvbeAG9AowSY0yaMrxVCuDwHtp+IWx0vN7FGHkRbrmA8j3LYCrMBf3pbnFN5we56qJ6uZ76eJZPJWL9H7fGBcCo62b/t03lNTnRMdp7MCc6LcHUs3wYDgVlmcUsuGC6NNDUKGkdNLCepvngB6fQIDA" "QAB;"
+_domainkey. 3600 IN TXT "o=-"
+autoconfig. 3600 IN CNAME mail.petcah.com. ; cf_tags=cf-proxied:false
+autodiscover. 3600 IN CNAME mail.petcah.com. ; cf_tags=cf-proxied:false
+_imaps._tcp. 3600 IN SRV 0 0 993 mail.petcah.com.
+_pop3s._tcp. 3600 IN SRV 0 0 995 mail.petcah.com.
+_smtps._tcp. 3600 IN SRV 0 0 465 mail.petcah.com.

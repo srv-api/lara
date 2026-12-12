@@ -1,0 +1,839 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
+import DashboardNav from '../DashboardNav';
+import { formatAgeBadge, formatIDR } from '../../lib/petcah';
+
+type ZoneForm = {
+    id?: number;
+    name: string;
+    seating_type: string;
+    price: number;
+    capacity: number | '';
+    seat_prefix: string;
+    seat_start: number;
+    description: string;
+    badge_color: string;
+};
+
+type EventModel = {
+    id: number;
+    slug: string;
+    title: string;
+    tagline?: string;
+    description?: string | null;
+    category: string;
+    event_type: string;
+    age_restriction: string;
+    min_age?: number | null;
+    max_age?: number | null;
+    require_id_verification: boolean;
+    seating_mode: string;
+    starts_at: string;
+    ends_at?: string | null;
+    sales_starts_at?: string | null;
+    sales_ends_at?: string | null;
+    venue_name?: string | null;
+    city?: string | null;
+    location?: string | null;
+    maps_url?: string | null;
+    meeting_url?: string | null;
+    organizer_name?: string | null;
+    organizer_contact?: string | null;
+    banner_url?: string | null;
+    dress_code?: string | null;
+    terms_conditions?: string | null;
+    tags?: string | null;
+    ticket_price: string | number;
+    capacity?: number | null;
+    max_tickets_per_order: number;
+    is_refundable: boolean;
+    status: string;
+    visibility: string;
+};
+
+type AgeOption = { value: string; label: string; default_min_age?: number | null };
+
+function toLocalDateTimeInput(val?: string | null): string {
+    if (!val) return '';
+    const date = new Date(val);
+    if (!Number.isFinite(date.getTime())) return '';
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+}
+
+function toTimestamp(value: string): string | null {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? date.toISOString() : value;
+}
+
+export default function Form({
+    mode,
+    event,
+    zones: initialZones = [],
+    categories,
+    age_restrictions,
+    organizer_default = '',
+}: {
+    mode: 'create' | 'edit';
+    event?: EventModel;
+    zones?: Array<{
+        id: number;
+        name: string;
+        seating_type: string;
+        price: string | number;
+        capacity?: number | null;
+        seat_prefix?: string | null;
+        seat_start?: number | null;
+        description?: string | null;
+        badge_color?: string;
+    }>;
+    categories: string[];
+    age_restrictions: AgeOption[];
+    organizer_default?: string;
+}) {
+    const [zones, setZones] = useState<ZoneForm[]>(
+        initialZones.map((z) => ({
+            id: z.id,
+            name: z.name,
+            seating_type: z.seating_type || 'free',
+            price: Number(z.price ?? 0),
+            capacity: z.capacity ?? '',
+            seat_prefix: z.seat_prefix ?? '',
+            seat_start: z.seat_start ?? 1,
+            description: z.description ?? '',
+            badge_color: z.badge_color ?? '#C20E2F',
+        })),
+    );
+    const [uploadingBanner, setUploadingBanner] = useState(false);
+
+    const form = useForm({
+        title: event?.title ?? '',
+        tagline: event?.tagline ?? '',
+        description: event?.description ?? '',
+        category: event?.category ?? categories[0] ?? 'Musik',
+        event_type: event?.event_type ?? 'offline',
+        age_restriction: event?.age_restriction ?? 'all',
+        min_age: event?.min_age ?? '',
+        max_age: event?.max_age ?? '',
+        require_id_verification: event?.require_id_verification ?? false,
+        seating_mode: event?.seating_mode ?? 'general',
+        starts_at: toLocalDateTimeInput(event?.starts_at),
+        ends_at: toLocalDateTimeInput(event?.ends_at),
+        sales_starts_at: toLocalDateTimeInput(event?.sales_starts_at),
+        sales_ends_at: toLocalDateTimeInput(event?.sales_ends_at),
+        venue_name: event?.venue_name ?? '',
+        city: event?.city ?? '',
+        location: event?.location ?? '',
+        maps_url: event?.maps_url ?? '',
+        meeting_url: event?.meeting_url ?? '',
+        organizer_name: event?.organizer_name ?? organizer_default,
+        organizer_contact: event?.organizer_contact ?? '',
+        banner_url: event?.banner_url ?? '',
+        dress_code: event?.dress_code ?? '',
+        terms_conditions: event?.terms_conditions ?? '',
+        tags: event?.tags ?? '',
+        price: Number(event?.ticket_price ?? 0),
+        capacity: event?.capacity ?? '',
+        max_tickets_per_order: event?.max_tickets_per_order ?? 5,
+        is_refundable: event?.is_refundable ?? false,
+        status: event?.status ?? 'published',
+        visibility: event?.visibility ?? 'public',
+        zones_json: '',
+    });
+
+    function addZone() {
+        setZones((prev) => [
+            ...prev,
+            {
+                name: '',
+                seating_type: 'numbered',
+                price: 100000,
+                capacity: 50,
+                seat_prefix: 'A',
+                seat_start: 1,
+                description: '',
+                badge_color: '#C20E2F',
+            },
+        ]);
+    }
+
+    function applyConcertTemplate() {
+        form.setData('seating_mode', 'zoned');
+        setZones([
+            {
+                name: 'VIP Front Row',
+                seating_type: 'numbered',
+                price: 500000,
+                capacity: 40,
+                seat_prefix: 'VIP-',
+                seat_start: 1,
+                description: 'Kursi terdepan + Meet & Greet',
+                badge_color: '#C20E2F',
+            },
+            {
+                name: 'Festival Standing',
+                seating_type: 'standing',
+                price: 250000,
+                capacity: 200,
+                seat_prefix: 'FST-',
+                seat_start: 1,
+                description: 'Area berdiri dekat panggung',
+                badge_color: '#0F172A',
+            },
+        ]);
+    }
+
+    function applySeminarTemplate() {
+        form.setData('seating_mode', 'zoned');
+        setZones([
+            {
+                name: 'Reguler Seat',
+                seating_type: 'free',
+                price: 75000,
+                capacity: 150,
+                seat_prefix: 'REG-',
+                seat_start: 1,
+                description: 'Sertifikat digital + e-book materi',
+                badge_color: '#334155',
+            },
+            {
+                name: 'Executive Table',
+                seating_type: 'numbered',
+                price: 200000,
+                capacity: 30,
+                seat_prefix: 'EXE-',
+                seat_start: 1,
+                description: 'Baris depan + Makan siang + Q&A eksklusif',
+                badge_color: '#C20E2F',
+            },
+        ]);
+    }
+
+    async function handleBannerFile(file: File | null) {
+        if (!file) return;
+        setUploadingBanner(true);
+        try {
+            const fd = new FormData();
+            fd.append('banner', file);
+            const res = await fetch('/events/upload-banner', { method: 'POST', body: fd });
+            const json = await res.json();
+            if (json.url) {
+                form.setData('banner_url', json.url);
+            }
+        } finally {
+            setUploadingBanner(false);
+        }
+    }
+
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const serializedZones = JSON.stringify(
+            zones.map((z) => ({
+                ...z,
+                price: Number(z.price || 0),
+                capacity: z.capacity === '' ? null : Number(z.capacity),
+                seat_start: Number(z.seat_start || 1),
+            })),
+        );
+        form.transform((data) => ({
+            ...data,
+            starts_at: toTimestamp(data.starts_at) ?? data.starts_at,
+            ends_at: toTimestamp(data.ends_at),
+            sales_starts_at: toTimestamp(data.sales_starts_at),
+            sales_ends_at: toTimestamp(data.sales_ends_at),
+            price: Number(data.price || 0),
+            capacity: data.capacity === '' ? null : Number(data.capacity),
+            min_age: data.min_age === '' ? null : Number(data.min_age),
+            max_age: data.max_age === '' ? null : Number(data.max_age),
+            max_tickets_per_order: Number(data.max_tickets_per_order || 5),
+            zones_json: serializedZones,
+        }));
+        if (mode === 'edit' && event) {
+            form.put(`/events/${event.slug}`);
+        } else {
+            form.post('/events');
+        }
+    }
+
+    const previewPrice =
+        zones.length > 0 ? Math.min(...zones.map((z) => Number(z.price || 0))) : Number(form.data.price || 0);
+
+    return (
+        <div className="min-h-screen bg-slate-50 text-slate-900">
+            <Head title={`${mode === 'edit' ? 'Edit Event' : 'Buat Event Baru'} - petcah.`} />
+            <DashboardNav />
+
+            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <Link href="/events/my-events" className="text-xs font-semibold text-[#C20E2F] hover:underline">
+                            ← Kembali ke My Events
+                        </Link>
+                        <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                            {mode === 'edit' ? `Edit Event: ${event?.title}` : 'Buat Event & Pengaturan Tiket'}
+                        </h1>
+                        <p className="mt-1 text-sm text-slate-600">
+                            Lengkapi kategori, batasan usia, zona duduk (sitter), harga tiket, dan jadwal sesuai standar
+                            event profesional.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_0.9fr]">
+                    <form onSubmit={submit} className="space-y-6">
+                        {/* 1. Informasi Utama */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <h2 className="text-base font-bold text-slate-900">1. Informasi Utama & Kategori</h2>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                                    Judul Event *
+                                    <input
+                                        required
+                                        value={form.data.title}
+                                        onChange={(e) => form.setData('title', e.target.value)}
+                                        placeholder="Contoh: Jakarta Indie Music Fest 2026"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                                    Tagline Singkat
+                                    <input
+                                        value={form.data.tagline}
+                                        onChange={(e) => form.setData('tagline', e.target.value)}
+                                        placeholder="Ringkasan 1 kalimat untuk kartu event"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Kategori Event (20 Standar) *
+                                    <select
+                                        value={form.data.category}
+                                        onChange={(e) => form.setData('category', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    >
+                                        {categories.map((c) => (
+                                            <option key={c} value={c}>
+                                                {c}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Format Penyelenggaraan *
+                                    <select
+                                        value={form.data.event_type}
+                                        onChange={(e) => form.setData('event_type', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    >
+                                        <option value="offline">Offline (Tatap Muka)</option>
+                                        <option value="online">Online (Live / Webinar)</option>
+                                        <option value="hybrid">Hybrid (Offline + Online)</option>
+                                    </select>
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                                    Deskripsi Event
+                                    <textarea
+                                        rows={4}
+                                        value={form.data.description}
+                                        onChange={(e) => form.setData('description', e.target.value)}
+                                        placeholder="Jelaskan rundown, bintang tamu, fasilitas peserta..."
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    />
+                                </label>
+                            </div>
+                        </section>
+
+                        {/* 2. Batasan Umur & Kepatuhan */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <h2 className="text-base font-bold text-slate-900">2. Batasan Umur (Age Restriction)</h2>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Kategori Usia
+                                    <select
+                                        value={form.data.age_restriction}
+                                        onChange={(e) => form.setData('age_restriction', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    >
+                                        {age_restrictions.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Usia Minimal (Opsional)
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        value={form.data.min_age}
+                                        onChange={(e) => form.setData('min_age', e.target.value)}
+                                        placeholder="Mis. 18"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Usia Maksimal (Opsional)
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={120}
+                                        value={form.data.max_age}
+                                        onChange={(e) => form.setData('max_age', e.target.value)}
+                                        placeholder="Opsional"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                    />
+                                </label>
+                            </div>
+                            <label className="mt-4 flex items-center gap-2 text-xs font-medium text-slate-700">
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.require_id_verification}
+                                    onChange={(e) => form.setData('require_id_verification', e.target.checked)}
+                                />
+                                Wajib menunjukkan KTP/Kartu Identitas saat check-in di lokasi
+                            </label>
+                        </section>
+
+                        {/* 3. Jadwal & Lokasi */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <h2 className="text-base font-bold text-slate-900">3. Jadwal Pelaksanaan & Lokasi</h2>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Mulai Acara *
+                                    <input
+                                        type="datetime-local"
+                                        required
+                                        value={form.data.starts_at}
+                                        onChange={(e) => form.setData('starts_at', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Selesai Acara
+                                    <input
+                                        type="datetime-local"
+                                        value={form.data.ends_at}
+                                        onChange={(e) => form.setData('ends_at', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Penjualan Dibuka
+                                    <input
+                                        type="datetime-local"
+                                        value={form.data.sales_starts_at}
+                                        onChange={(e) => form.setData('sales_starts_at', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Penjualan Ditutup
+                                    <input
+                                        type="datetime-local"
+                                        value={form.data.sales_ends_at}
+                                        onChange={(e) => form.setData('sales_ends_at', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Nama Venue / Gedung
+                                    <input
+                                        value={form.data.venue_name}
+                                        onChange={(e) => form.setData('venue_name', e.target.value)}
+                                        placeholder="GBK Basket Hall / Zoom"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Kota
+                                    <input
+                                        value={form.data.city}
+                                        onChange={(e) => form.setData('city', e.target.value)}
+                                        placeholder="Jakarta Selatan"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                                    Alamat Lengkap
+                                    <input
+                                        value={form.data.location}
+                                        onChange={(e) => form.setData('location', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    URL Google Maps
+                                    <input
+                                        type="url"
+                                        value={form.data.maps_url}
+                                        onChange={(e) => form.setData('maps_url', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    URL Streaming / Meeting
+                                    <input
+                                        type="url"
+                                        value={form.data.meeting_url}
+                                        onChange={(e) => form.setData('meeting_url', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                            </div>
+                        </section>
+
+                        {/* 4. Harga, Kapasitas & Zona Sitter */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-base font-bold text-slate-900">
+                                        4. Pengaturan Harga & Zona / Sitter
+                                    </h2>
+                                    <p className="text-xs text-slate-500">
+                                        Atur mode tempat duduk dan daftar kategori tiket/zona Anda.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={applyConcertTemplate}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300"
+                                    >
+                                        Template Konser
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={applySeminarTemplate}
+                                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300"
+                                    >
+                                        Template Seminar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={addZone}
+                                        className="rounded-lg bg-[#C20E2F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#a00b26]"
+                                    >
+                                        + Tambah Zona
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="mt-4 grid gap-4 sm:grid-cols-4">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Mode Tempat Duduk
+                                    <select
+                                        value={form.data.seating_mode}
+                                        onChange={(e) => form.setData('seating_mode', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                                    >
+                                        <option value="general">Free Seating / Umum</option>
+                                        <option value="numbered">Numbered Seat (Nomor Kursi)</option>
+                                        <option value="zoned">Multi-Zona / Sitter</option>
+                                        <option value="mixed">Campuran (Kursi + Standing)</option>
+                                    </select>
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Harga Dasar (jika tanpa zona)
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={form.data.price}
+                                        onChange={(e) => form.setData('price', Number(e.target.value))}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Kapasitas Total
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={form.data.capacity}
+                                        onChange={(e) => form.setData('capacity', e.target.value)}
+                                        placeholder="Opsional"
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Maks Tiket / Order
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={20}
+                                        value={form.data.max_tickets_per_order}
+                                        onChange={(e) => form.setData('max_tickets_per_order', Number(e.target.value))}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                    />
+                                </label>
+                            </div>
+
+                            {zones.length > 0 && (
+                                <div className="mt-5 space-y-4">
+                                    {zones.map((z, idx) => (
+                                        <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold text-[#C20E2F]">
+                                                    Zona #{idx + 1}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setZones((prev) => prev.filter((_, i) => i !== idx))}
+                                                    className="text-xs font-semibold text-rose-600 hover:underline"
+                                                >
+                                                    Hapus Zona
+                                                </button>
+                                            </div>
+                                            <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                                                <input
+                                                    required
+                                                    placeholder="Nama Zona (VIP / CAT 1)"
+                                                    value={z.name}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) => (i === idx ? { ...it, name: v } : it)),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                />
+                                                <select
+                                                    value={z.seating_type}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) =>
+                                                                i === idx ? { ...it, seating_type: v } : it,
+                                                            ),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                >
+                                                    <option value="numbered">Numbered Seat</option>
+                                                    <option value="free">Free Seating</option>
+                                                    <option value="standing">Standing / Festival</option>
+                                                </select>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    placeholder="Harga (Rp)"
+                                                    value={z.price}
+                                                    onChange={(e) => {
+                                                        const v = Number(e.target.value);
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) => (i === idx ? { ...it, price: v } : it)),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    placeholder="Kuota Zona"
+                                                    value={z.capacity}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value === '' ? '' : Number(e.target.value);
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) =>
+                                                                i === idx ? { ...it, capacity: v } : it,
+                                                            ),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    placeholder="Prefix Kursi (A / VIP-)"
+                                                    value={z.seat_prefix}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) =>
+                                                                i === idx ? { ...it, seat_prefix: v } : it,
+                                                            ),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    placeholder="No Awal"
+                                                    value={z.seat_start}
+                                                    onChange={(e) => {
+                                                        const v = Number(e.target.value);
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) =>
+                                                                i === idx ? { ...it, seat_start: v } : it,
+                                                            ),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    placeholder="Benefit / Catatan zona"
+                                                    value={z.description}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setZones((prev) =>
+                                                            prev.map((it, i) =>
+                                                                i === idx ? { ...it, description: v } : it,
+                                                            ),
+                                                        );
+                                                    }}
+                                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm sm:col-span-2"
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+
+                        {/* 5. Banner, Penyelenggara & Publikasi */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <h2 className="text-base font-bold text-slate-900">5. Banner, Penyelenggara & Publikasi</h2>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Upload Gambar Banner
+                                    <input
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.webp"
+                                        onChange={(e) => void handleBannerFile(e.target.files?.[0] ?? null)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 p-2 text-xs"
+                                    />
+                                    {uploadingBanner && (
+                                        <span className="mt-1 block text-[#C20E2F]">Mengunggah banner...</span>
+                                    )}
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Atau URL Banner
+                                    <input
+                                        value={form.data.banner_url}
+                                        onChange={(e) => form.setData('banner_url', e.target.value)}
+                                        placeholder="https://... atau /storage/..."
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Nama Penyelenggara
+                                    <input
+                                        value={form.data.organizer_name}
+                                        onChange={(e) => form.setData('organizer_name', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Kontak Penyelenggara (WA / Email)
+                                    <input
+                                        value={form.data.organizer_contact}
+                                        onChange={(e) => form.setData('organizer_contact', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Dress Code / Aturan Pakaian
+                                    <input
+                                        value={form.data.dress_code}
+                                        onChange={(e) => form.setData('dress_code', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Status Publikasi
+                                    <select
+                                        value={form.data.status}
+                                        onChange={(e) => form.setData('status', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm"
+                                    >
+                                        <option value="published">Published (Tampil & Buka Pendaftaran)</option>
+                                        <option value="draft">Draft (Pratinjau Penyelenggara Saja)</option>
+                                    </select>
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                                    Syarat & Ketentuan Event
+                                    <textarea
+                                        rows={3}
+                                        value={form.data.terms_conditions}
+                                        onChange={(e) => form.setData('terms_conditions', e.target.value)}
+                                        className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                    />
+                                </label>
+                            </div>
+                        </section>
+
+                        {Object.values(form.errors).length > 0 && (
+                            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                                {Object.values(form.errors).join(' ')}
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            disabled={form.processing}
+                            className="w-full rounded-2xl bg-[#C20E2F] px-6 py-4 text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition hover:bg-[#a00b26] disabled:opacity-50"
+                        >
+                            {form.processing
+                                ? 'Menyimpan...'
+                                : mode === 'edit'
+                                  ? 'Simpan Perubahan Event'
+                                  : 'Publikasikan Event Sekarang'}
+                        </button>
+                    </form>
+
+                    {/* Live Preview Sidebar */}
+                    <aside className="h-fit lg:sticky lg:top-24">
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <p className="text-xs font-bold uppercase tracking-widest text-[#C20E2F]">
+                                Live Card Preview
+                            </p>
+                            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                <div className="relative h-44 bg-slate-100">
+                                    {form.data.banner_url ? (
+                                        <img
+                                            src={form.data.banner_url}
+                                            alt="Banner Preview"
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-full items-center justify-center bg-gradient-to-br from-rose-600 via-[#C20E2F] to-slate-900 p-4 text-center font-extrabold text-white">
+                                            {form.data.title || 'Judul Event Anda'}
+                                        </div>
+                                    )}
+                                    <div className="absolute left-3 top-3 flex gap-1.5">
+                                        <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-[#C20E2F]">
+                                            {form.data.category}
+                                        </span>
+                                        <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                                            {formatAgeBadge(
+                                                form.data.age_restriction,
+                                                form.data.min_age === '' ? null : Number(form.data.min_age),
+                                                form.data.max_age === '' ? null : Number(form.data.max_age),
+                                            )}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="p-4">
+                                    <h3 className="text-lg font-bold text-slate-900">
+                                        {form.data.title || 'Judul Event Anda'}
+                                    </h3>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        {form.data.venue_name || form.data.city || 'Lokasi belum diisi'}
+                                    </p>
+                                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                                        <span className="text-base font-extrabold text-[#C20E2F]">
+                                            {previewPrice <= 0 ? 'Gratis' : formatIDR(previewPrice)}
+                                        </span>
+                                        <span className="text-xs font-semibold text-slate-500">
+                                            {zones.length} zona
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+            </main>
+        </div>
+    );
+}

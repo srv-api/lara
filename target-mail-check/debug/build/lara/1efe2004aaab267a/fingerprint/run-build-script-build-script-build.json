@@ -1,0 +1,1 @@
+{"rustc":16385448910752380894,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[6991311386114790451,"build_script_build",false,1542116690621163459]],"local":[{"RerunIfChanged":{"output":"debug\\build\\lara/1efe2004aaab267a\\run\\stdout","paths":["database/migrations","database/schema"]}}],"rustflags":[],"config":0,"compile_kind":0}
