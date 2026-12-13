@@ -1403,18 +1403,14 @@ pub async fn store_registration(
         .get()
         .await?;
     let is_running_event = event.bib_enabled
-        || [
-            event.title.as_str(),
-            event.tagline.as_deref().unwrap_or(""),
-            event.category.as_str(),
-        ]
-        .iter()
-        .any(|value| {
-            let value = value.to_lowercase();
-            ["lari", "running", "marathon", "fun run", "5k", "10k", "21k"]
-                .iter()
-                .any(|keyword| value.contains(keyword))
-        })
+        || [event.title.as_str(), event.tagline.as_str(), event.category.as_str()]
+            .iter()
+            .any(|value| {
+                let value = value.to_lowercase();
+                ["lari", "running", "marathon", "fun run", "5k", "10k", "21k"]
+                    .iter()
+                    .any(|keyword| value.contains(keyword))
+            })
         || event_zones.iter().any(|zone| {
             let name = zone.name.to_lowercase();
             ["lari", "running", "marathon", "fun run", "5k", "10k", "21k"]
