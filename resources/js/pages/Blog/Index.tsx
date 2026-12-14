@@ -1,14 +1,40 @@
 import { Head, Link } from '@inertiajs/react';
 
-const article = {
-    slug: 'cara-mudah-buat-event-di-petcah-com',
-    title: 'Cara Mudah Buat Event di Petcah.com',
-    excerpt: 'Punya ide konser, workshop, atau meetup? Buat halaman event, atur tiket, lalu bagikan ke komunitas dalam beberapa langkah.',
-    date: '12 Desember 2026',
-    readTime: '4 menit baca',
-};
+const articles = [
+    {
+        slug: 'cara-mudah-buat-event-di-petcah-com',
+        category: 'Panduan event',
+        title: 'Cara Mudah Buat Event di Petcah.com',
+        excerpt: 'Punya ide konser, workshop, atau meetup? Buat halaman event, atur tiket, lalu bagikan ke komunitas dalam beberapa langkah.',
+        date: '12 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/blog/cara-mudah-buat-event-petcah.png',
+        alt: 'Suasana konser dengan penonton mengangkat tangan',
+    },
+    {
+        slug: 'tips-sukses-mengelola-event-lari-dan-fun-run',
+        category: 'Panduan running',
+        title: 'Tips Sukses Mengelola Event Lari & Fun Run',
+        excerpt: 'Mulai dari pengaturan kategori jarak 5K–21K, nomor BIB otomatis, hingga distribusi ukuran jersey peserta tanpa ribet.',
+        date: '14 Desember 2026',
+        readTime: '5 menit baca',
+        image: '/cities/jakarta.jpg',
+        alt: 'Suasana kota Jakarta untuk event lari pagi',
+    },
+    {
+        slug: 'strategi-check-in-cepat-tanpa-antrean-panjang',
+        category: 'Operasional event',
+        title: 'Strategi Check-in Cepat Tanpa Antrean Panjang',
+        excerpt: 'Optimalkan mesin check-in QR, pisahkan jalur berdasarkan zona tiket, dan siapkan tim panitia di gerbang masuk.',
+        date: '14 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/cities/bandung.jpg',
+        alt: 'Gedung Sate Bandung sebagai lokasi acara komunitas',
+    },
+];
 
 export default function Index() {
+    const [featured, ...others] = articles;
     return (
         <main className="min-h-screen bg-[#faf9f6] text-[#171717]">
             <Head title="Blog - petcah." />
@@ -28,18 +54,34 @@ export default function Index() {
                     <div><h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl">Blog petcah.</h1><p className="mt-4 max-w-xl text-base leading-7 text-slate-600">Cerita, panduan, dan ide untuk membuat komunitas dan event jadi lebih hidup.</p></div>
                     <span className="font-mono text-xs uppercase tracking-widest text-slate-400">Panduan · Komunitas · Kreator</span>
                 </div>
-                <Link href={`/blog/${article.slug}`} className="group mt-10 grid overflow-hidden rounded-3xl bg-[#171717] text-white shadow-xl md:grid-cols-[1.15fr_0.85fr]">
+                <Link href={`/blog/${featured.slug}`} className="group mt-10 grid overflow-hidden rounded-3xl bg-[#171717] text-white shadow-xl md:grid-cols-[1.15fr_0.85fr]">
                     <div className="relative min-h-64 overflow-hidden bg-[#31080d] md:min-h-[390px]">
-                        <img src="/blog/cara-mudah-buat-event-petcah.png" alt="Suasana konser dengan penonton mengangkat tangan" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
-                        <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">Panduan event</span>
+                        <img src={featured.image} alt={featured.alt} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
+                        <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{featured.category}</span>
                     </div>
                     <div className="flex flex-col justify-center p-7 sm:p-10">
-                        <p className="font-mono text-xs text-white/50">{article.date} <span className="px-2">·</span> {article.readTime}</p>
-                        <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{article.title}</h2>
-                        <p className="mt-4 text-sm leading-7 text-white/65">{article.excerpt}</p>
+                        <p className="font-mono text-xs text-white/50">{featured.date} <span className="px-2">·</span> {featured.readTime}</p>
+                        <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{featured.title}</h2>
+                        <p className="mt-4 text-sm leading-7 text-white/65">{featured.excerpt}</p>
                         <span className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#ffb5bf] transition group-hover:gap-3">Baca artikel <span aria-hidden="true">→</span></span>
                     </div>
                 </Link>
+                <div className="mt-8 grid gap-6 md:grid-cols-2">
+                    {others.map((item) => (
+                        <Link key={item.slug} href={`/blog/${item.slug}`} className="group flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                            <div className="relative h-52 overflow-hidden bg-slate-100">
+                                <img src={item.image} alt={item.alt} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                                <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{item.category}</span>
+                            </div>
+                            <div className="flex flex-1 flex-col p-6">
+                                <p className="font-mono text-xs text-slate-400">{item.date} · {item.readTime}</p>
+                                <h3 className="mt-3 text-xl font-bold leading-snug text-[#171717] group-hover:text-[#C20E2F]">{item.title}</h3>
+                                <p className="mt-2.5 flex-1 text-sm leading-6 text-slate-600">{item.excerpt}</p>
+                                <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#C20E2F]">Baca artikel <span aria-hidden="true">→</span></span>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
             </section>
             <footer className="border-t border-black/10 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap gap-5 px-5 py-7 font-mono text-[10px] text-slate-500 sm:px-8"><Link href="/">petcah.com</Link><Link href="/policy">Privasi</Link><Link href="/terms">Syarat</Link></div></footer>
         </main>

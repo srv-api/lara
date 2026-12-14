@@ -178,7 +178,7 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
                 ) : (
                     <div className="mt-6">
                         <span className="inline-block rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#C20E2F]">
-                            Midtrans Snap Checkout
+                            Checkout
                         </span>
                         <h1 className="mt-3 text-2xl font-extrabold text-slate-900">{event.title}</h1>
                         <div className="mt-5 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
@@ -208,7 +208,7 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
                                 onClick={openSnap}
                                 className="w-full rounded-xl bg-[#C20E2F] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#a00b26]"
                             >
-                                Bayar Sekarang via Midtrans Snap
+                                Bayar Sekarang
                             </button>
                             <button
                                 type="button"

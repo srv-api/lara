@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{Event, EventZone};
+use crate::models::{Event, EventCategory, EventZone};
 
 #[derive(Serialize)]
 pub struct LandingEventCard {
@@ -52,6 +52,14 @@ async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> larav
         .limit(12)
         .get()
         .await?;
+
+    let categories: Vec<String> = EventCategory::query()
+        .order_by(EventCategory::name)
+        .get()
+        .await?
+        .into_iter()
+        .map(|category| category.name)
+        .collect();
 
     let mut cards = Vec::with_capacity(events.len());
     for ev in events {
@@ -106,7 +114,7 @@ async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> larav
 
     Ok(inertia::render(
         "Welcome",
-        props! { events => cards, locale => active_locale },
+        props! { events => cards, categories, locale => active_locale },
     ))
 }
 

@@ -3,6 +3,7 @@ use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::models::{EventRegistration, ObsOverlay, Tip, User};
@@ -44,6 +45,22 @@ async fn creator(slug: &str) -> laravel::Result<User> {
         .or_abort(404)
 }
 
+#[derive(Serialize)]
+struct PublicTipCreator {
+    id: i64,
+    name: String,
+    creator: Option<String>,
+    avatar: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PublicTipOverlay {
+    media_share_enabled: bool,
+    media_share_types: Vec<String>,
+    headline: Option<String>,
+    subtext: Option<String>,
+}
+
 pub async fn show(Params(slug): Params<String>) -> laravel::Result<Page> {
     let user = creator(&slug).await?;
     let overlay = ObsOverlay::query()
@@ -51,11 +68,27 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Page> {
         .first()
         .await?;
 
+    let public_creator = PublicTipCreator {
+        id: user.id,
+        name: user.name,
+        creator: user.creator,
+        avatar: user.avatar,
+    };
+    let public_overlay = overlay.map(|overlay| PublicTipOverlay {
+        media_share_enabled: overlay.media_share_enabled,
+        media_share_types: overlay
+            .media_share_types
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default(),
+        headline: overlay.headline,
+        subtext: overlay.subtext,
+    });
+
     Ok(inertia::render(
         "Tip/Show",
         props! {
-            creator => user,
-            overlay,
+            creator => public_creator,
+            overlay => public_overlay,
             client_key => client_key(),
             snap_js_url => snap_js_url(),
         },
@@ -96,7 +129,10 @@ pub async fn charge(Params(slug): Params<String>, Valid(form): Valid<TipForm>) -
                     return Err(laravel::abort(422));
                 }
                 let file = form.media_file.as_ref().ok_or_else(|| laravel::abort(422))?;
-                if !matches!(file.content_type(), Some("image/jpeg" | "image/png" | "image/webp")) {
+                let bytes = file.bytes().await?;
+                if !matches!(file.content_type(), Some("image/jpeg" | "image/png" | "image/webp"))
+                    || !is_valid_image_bytes(&bytes)
+                {
                     return Err(laravel::abort(422));
                 }
                 media_path = Some(file.store("media-share").disk("local").await?);
@@ -107,10 +143,12 @@ pub async fn charge(Params(slug): Params<String>, Valid(form): Valid<TipForm>) -
                     return Err(laravel::abort(422));
                 }
                 let file = form.media_file.as_ref().ok_or_else(|| laravel::abort(422))?;
+                let bytes = file.bytes().await?;
                 if !matches!(
                     file.content_type(),
                     Some("audio/mpeg" | "audio/mp4" | "audio/webm" | "audio/ogg" | "audio/wav" | "audio/x-wav")
-                ) {
+                ) || !is_valid_audio_bytes(&bytes)
+                {
                     return Err(laravel::abort(422));
                 }
                 media_path = Some(file.store("media-share").disk("local").await?);
@@ -300,6 +338,21 @@ async fn fail_tip(order_id: &str, status: &str, payload: Value) -> laravel::Resu
         Ok(tip)
     })
     .await
+}
+
+fn is_valid_image_bytes(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xFF, 0xD8, 0xFF])
+        || bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        || (bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP")
+}
+
+fn is_valid_audio_bytes(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"ID3")
+        || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
+        || bytes.starts_with(b"OggS")
+        || bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
+        || (bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE")
+        || (bytes.len() >= 8 && &bytes[4..8] == b"ftyp")
 }
 
 fn valid_media_url(kind: &str, value: &str) -> bool {

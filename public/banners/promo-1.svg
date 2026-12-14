@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 440" fill="none">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1440" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="55%" stop-color="#17132D"/>
+      <stop offset="100%" stop-color="#3B0A1E"/>
+    </linearGradient>
+    <radialGradient id="spot1" cx="76%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#E11D48" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#E11D48" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spot2" cx="22%" cy="85%" r="42%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDA4AF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FDA4AF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1440" height="440" fill="url(#bg1)"/>
+  <rect width="1440" height="440" fill="url(#spot1)"/>
+  <rect width="1440" height="440" fill="url(#spot2)"/>
+
+  <!-- Subtle grid pattern -->
+  <g stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1">
+    <path d="M0 88H1440M0 176H1440M0 264H1440M0 352H1440"/>
+    <path d="M180 0V440M360 0V440M540 0V440M720 0V440M900 0V440M1080 0V440M1260 0V440"/>
+  </g>
+
+  <!-- Stage spotlight beams -->
+  <polygon points="1040,0 1120,0 1320,440 880,440" fill="url(#beam)"/>
+  <polygon points="1220,0 1280,0 1440,340 1050,440" fill="url(#beam)" opacity="0.65"/>
+
+  <!-- Crowd silhouette along bottom right -->
+  <path d="M720 440 Q760 390 800 412 Q835 375 875 405 Q920 365 965 400 Q1010 360 1060 398 Q1105 372 1150 404 Q1200 368 1250 396 Q1305 370 1355 402 Q1400 380 1440 405 L1440 440 Z" fill="#050811" opacity="0.85"/>
+
+  <!-- Left Copy Block -->
+  <g transform="translate(88, 64)">
+    <rect x="0" y="0" width="218" height="32" rx="16" fill="#E11D48" fill-opacity="0.2" stroke="#FB7185" stroke-opacity="0.45"/>
+    <circle cx="18" cy="16" r="4" fill="#FB7185"/>
+    <text x="32" y="21" fill="#FECDD3" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" letter-spacing="1.4">ATUR ACARA KAMU</text>
+
+    <text x="0" y="96" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="60" font-weight="900" letter-spacing="-1.5">BIKIN EVENT GRATIS!</text>
+    <text x="0" y="144" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="500">Jual tiket konser, festival, seminar, hingga event lari dalam hitungan menit.</text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 174)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700">
+      <rect x="0" y="0" width="136" height="34" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14"/>
+      <text x="68" y="22" text-anchor="middle" fill="#F8FAFC">E-Ticket &amp; QR</text>
+      <rect x="148" y="0" width="144" height="34" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14"/>
+      <text x="220" y="22" text-anchor="middle" fill="#F8FAFC">Check-in Cepat</text>
+      <rect x="304" y="0" width="160" height="34" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14"/>
+      <text x="384" y="22" text-anchor="middle" fill="#F8FAFC">Pembayaran Instan</text>
+    </g>
+
+    <!-- CTA Pill -->
+    <g transform="translate(0, 234)">
+      <rect x="0" y="0" width="236" height="48" rx="12" fill="#E0001C"/>
+      <text x="26" y="30" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="800">Mulai Buat Event  →</text>
+      <text x="258" y="30" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">petcah.com</text>
+    </g>
+  </g>
+
+  <!-- Right Graphic: Ticket & Dashboard Card -->
+  <g transform="translate(915, 58)">
+    <rect x="0" y="0" width="430" height="316" rx="22" fill="url(#cardGrad)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+    <rect x="24" y="24" width="382" height="148" rx="14" fill="#E11D48"/>
+    <circle cx="362" cy="70" r="64" fill="#FFFFFF" fill-opacity="0.12"/>
+    <text x="44" y="64" fill="#FFE4E6" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" letter-spacing="1.8">FESTIVAL &amp; LIVE CONCERT</text>
+    <text x="44" y="106" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="30" font-weight="900">PETCAH FEST</text>
+    <text x="44" y="138" fill="#FFE4E6" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="600">VIP Pass · Instant QR E-Ticket</text>
+
+    <!-- Perforation line -->
+    <line x1="24" y1="194" x2="406" y2="194" stroke="#475569" stroke-width="2" stroke-dasharray="6 6"/>
+
+    <!-- Bottom ticket info -->
+    <text x="28" y="228" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" letter-spacing="1">KODE TIKET</text>
+    <text x="28" y="254" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" font-weight="800">TKT-9A4F2C81</text>
+    <rect x="28" y="272" width="124" height="24" rx="12" fill="#10B981" fill-opacity="0.18"/>
+    <text x="90" y="288" text-anchor="middle" fill="#34D399" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800">TERKONFIRMASI</text>
+
+    <!-- Mini QR badge -->
+    <rect x="314" y="210" width="84" height="84" rx="12" fill="#FFFFFF"/>
+    <g fill="#0F172A" transform="translate(326, 222)">
+      <rect width="18" height="18" rx="3"/>
+      <rect x="42" width="18" height="18" rx="3"/>
+      <rect y="42" width="18" height="18" rx="3"/>
+      <rect x="5" y="5" width="8" height="8" fill="#FFFFFF"/>
+      <rect x="47" y="5" width="8" height="8" fill="#FFFFFF"/>
+      <rect x="5" y="47" width="8" height="8" fill="#FFFFFF"/>
+      <rect x="24" y="4" width="12" height="6"/>
+      <rect x="24" y="16" width="6" height="12"/>
+      <rect x="24" y="34" width="16" height="8"/>
+      <rect x="44" y="26" width="14" height="14"/>
+      <rect x="26" y="48" width="10" height="10"/>
+      <rect x="44" y="46" width="14" height="12"/>
+    </g>
+  </g>
+</svg>

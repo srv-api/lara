@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
-import { EVENT_CATEGORIES, formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
+import { formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type EventItem = {
     id: number;
@@ -25,11 +25,13 @@ type Zone = { id: number; price: string | number };
 
 export default function Index({
     events,
+    categories = [],
     zones_map = {},
     selected_category = '',
     search = '',
 }: {
     events: EventItem[];
+    categories?: string[];
     zones_map?: Record<string, Zone[]>;
     selected_category?: string;
     search?: string;
@@ -71,9 +73,13 @@ export default function Index({
                 <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                     <div>
                         <p className="text-xs font-bold uppercase tracking-widest text-[#C20E2F]">Event Tickets</p>
-                        <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Jelajahi Event Mendatang</h1>
+                        <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                            {search.trim() ? `Hasil pencarian: ${search}` : 'Jelajahi Event Mendatang'}
+                        </h1>
                         <p className="mt-2 text-sm text-slate-600">
-                            Workshop, konser musik, webinar, dan meetup komunitas dengan konfirmasi e-ticket instan.
+                            {search.trim()
+                                ? 'Event yang cocok dari seluruh event publik.'
+                                : 'Workshop, konser musik, webinar, dan meetup komunitas dengan konfirmasi e-ticket instan.'}
                         </p>
                     </div>
                     <form onSubmit={(e) => filter(e)} className="flex gap-2">
@@ -98,13 +104,13 @@ export default function Index({
                             filter(undefined, 'all');
                         }}
                         className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${cat === 'all' || !cat
-                                ? 'bg-[#C20E2F] text-white'
-                                : 'border border-slate-200 bg-white text-slate-600 hover:border-rose-300'
+                            ? 'bg-[#C20E2F] text-white'
+                            : 'border border-slate-200 bg-white text-slate-600 hover:border-rose-300'
                             }`}
                     >
-                        Semua Kategori
+                        Kategori
                     </button>
-                    {EVENT_CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                         <button
                             key={c}
                             type="button"
@@ -113,8 +119,8 @@ export default function Index({
                                 filter(undefined, c);
                             }}
                             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${cat === c
-                                    ? 'bg-[#C20E2F] text-white'
-                                    : 'border border-slate-200 bg-white text-slate-600 hover:border-rose-300'
+                                ? 'bg-[#C20E2F] text-white'
+                                : 'border border-slate-200 bg-white text-slate-600 hover:border-rose-300'
                                 }`}
                         >
                             {c}

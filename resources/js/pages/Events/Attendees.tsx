@@ -12,8 +12,10 @@ type Registration = {
     quantity: number;
     seat_numbers?: string | null;
     bib_numbers?: string | null;
+    jersey_size?: string | null;
     total_amount: string | number;
     ticket_code: string;
+    ticket_codes?: string | null;
     payment_status: string;
     status: string;
     checked_in_at?: string | null;
@@ -48,7 +50,23 @@ export default function Attendees({
     const [scanEnabled, setScanEnabled] = useState(false);
     const [scanMessage, setScanMessage] = useState('');
     const video = useRef<HTMLVideoElement>(null);
-    const match = registrations.find((row) => row.ticket_code.toLowerCase() === lookup.trim().toLowerCase());
+    function parseTicketCodes(raw: string | null | undefined, fallback: string): string[] {
+        if (!raw) return [fallback];
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.length > 0
+                ? parsed.filter((c): c is string => typeof c === 'string')
+                : [fallback];
+        } catch {
+            return [fallback];
+        }
+    }
+
+    const match = registrations.find((row) =>
+        parseTicketCodes(row.ticket_codes, row.ticket_code).some(
+            (code) => code.toLowerCase() === lookup.trim().toLowerCase(),
+        ),
+    );
     const acceptScan = useCallback((value: string) => {
         setLookup(value.trim());
         setScanEnabled(false);
@@ -248,8 +266,11 @@ export default function Attendees({
                                                         BIB: {parseBibs(r.bib_numbers)}
                                                     </p>
                                                 )}
+                                                {r.jersey_size && <p className="mt-1 font-semibold text-slate-700">Jersey: {r.jersey_size}</p>}
                                             </td>
-                                            <td className="px-5 py-3 font-mono text-xs font-bold">{r.ticket_code}</td>
+                                            <td className="px-5 py-3 font-mono text-xs font-bold">
+                                                {parseTicketCodes(r.ticket_codes, r.ticket_code).join(', ')}
+                                            </td>
                                             {can_view_financials && (
                                                 <td className="px-5 py-3 font-bold text-[#C20E2F]">
                                                     {formatIDR(r.total_amount)}

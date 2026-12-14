@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="38%" stop-color="#9D174D"/>
+      <stop offset="72%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="35%" stop-color="#B45309"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="60%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="300" fill="url(#sky)"/>
+  <circle cx="430" cy="245" r="95" fill="url(#sun)"/>
+  <circle cx="430" cy="245" r="46" fill="#FEF3C7"/>
+  <rect y="285" width="800" height="165" fill="url(#sea)"/>
+  <ellipse cx="430" cy="302" rx="140" ry="8" fill="#FDE68A" opacity="0.65"/>
+  <ellipse cx="430" cy="322" rx="95" ry="6" fill="#FCD34D" opacity="0.45"/>
+  <ellipse cx="430" cy="346" rx="60" ry="5" fill="#FBBF24" opacity="0.35"/>
+  <!-- Distant coastline -->
+  <path d="M0 285 Q120 272 250 285 T540 285 L800 285 L800 292 L0 292 Z" fill="#1E293B" opacity="0.7"/>
+  <!-- Main Phinisi Ship -->
+  <g transform="translate(260, 130)">
+    <path d="M20 155 L175 155 L155 178 L38 178 Z" fill="#0F172A"/>
+    <path d="M10 148 L188 152 L175 157 L20 157 Z" fill="#1E293B"/>
+    <rect x="68" y="25" width="4" height="125" fill="#0F172A"/>
+    <rect x="122" y="45" width="3.5" height="108" fill="#0F172A"/>
+    <path d="M72 30 L118 118 L72 135 Z" fill="#1E293B"/>
+    <path d="M72 30 L28 118 L68 125 Z" fill="#0F172A"/>
+    <path d="M125 48 L168 128 L125 138 Z" fill="#1E293B"/>
+    <path d="M68 42 L15 138 L68 138 Z" fill="#334155" opacity="0.55"/>
+    <line x1="20" y1="150" x2="-12" y2="132" stroke="#0F172A" stroke-width="3"/>
+    <path d="M-10 133 L68 55 L68 136 Z" fill="#0F172A" opacity="0.85"/>
+  </g>
+  <!-- Secondary distant Phinisi -->
+  <g transform="translate(530, 200) scale(0.55)">
+    <path d="M20 155 L175 155 L155 178 L38 178 Z" fill="#1E293B"/>
+    <rect x="68" y="30" width="4" height="125" fill="#1E293B"/>
+    <rect x="122" y="50" width="3.5" height="105" fill="#1E293B"/>
+    <path d="M72 35 L118 122 L72 135 Z" fill="#1E293B"/>
+    <path d="M125 52 L166 128 L125 138 Z" fill="#1E293B"/>
+  </g>
+  <!-- Losari waterfront silhouette -->
+  <path d="M0 390 Q200 375 420 398 T800 388 L800 450 L0 450 Z" fill="#0F172A"/>
+  <g fill="#0F172A">
+    <path d="M55 415 Q62 365 72 340 Q88 355 95 380 Q76 365 68 415 Z"/>
+    <path d="M72 340 Q42 332 22 352 Q52 348 72 345 Z"/>
+    <path d="M72 340 Q98 320 124 335 Q96 335 72 345 Z"/>
+    <path d="M72 340 Q68 308 86 294 Q80 318 75 342 Z"/>
+  </g>
+</svg>

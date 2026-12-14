@@ -54,9 +54,36 @@ type EventModel = {
     bib_prefix?: string | null;
     bib_start: number;
     bib_digits: number;
+    jersey_sizes?: string | null;
+    jersey_size_quantities?: string | null;
+    jersey_size_selection_enabled: boolean;
+    jersey_image_url?: string | null;
 };
 
 type AgeOption = { value: string; label: string; default_min_age?: number | null };
+const JERSEY_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
+
+function defaultJerseySizes(value?: string | null): string[] {
+    if (!value) return [];
+    try {
+        const sizes: unknown = JSON.parse(value);
+        return Array.isArray(sizes) ? sizes.filter((size): size is string => JERSEY_SIZES.includes(size)) : [];
+    } catch {
+        return [];
+    }
+}
+
+function defaultJerseyQuantities(value?: string | null): Record<string, number> {
+    if (!value) return {};
+    try {
+        const quantities: unknown = JSON.parse(value);
+        return quantities && typeof quantities === 'object' && !Array.isArray(quantities)
+            ? Object.fromEntries(Object.entries(quantities).filter(([size, count]) => JERSEY_SIZES.includes(size) && typeof count === 'number'))
+            : {};
+    } catch {
+        return {};
+    }
+}
 
 function toLocalDateTimeInput(val?: string | null): string {
     if (!val) return '';
@@ -113,7 +140,15 @@ export default function Form({
         })),
     );
     const [uploadingBanner, setUploadingBanner] = useState(false);
-    const [runningTemplateActive, setRunningTemplateActive] = useState(event?.bib_enabled ?? false);
+    const [uploadingJerseyImage, setUploadingJerseyImage] = useState(false);
+    const [runningTemplateActive, setRunningTemplateActive] = useState(
+        Boolean(
+            event?.bib_enabled ||
+                event?.jersey_size_selection_enabled ||
+                event?.jersey_image_url ||
+                /lari|running|marathon|fun run|\b\d+k\b/i.test(`${event?.title ?? ''} ${event?.tagline ?? ''} ${event?.category ?? ''}`),
+        ),
+    );
 
     const form = useForm({
         title: event?.title ?? '',
@@ -151,6 +186,10 @@ export default function Form({
         bib_prefix: event?.bib_prefix ?? '',
         bib_start: event?.bib_start ?? 1,
         bib_digits: event?.bib_digits ?? 4,
+        jersey_sizes: JSON.stringify(defaultJerseySizes(event?.jersey_sizes)),
+        jersey_size_quantities: JSON.stringify(defaultJerseyQuantities(event?.jersey_size_quantities)),
+        jersey_size_selection_enabled: event?.jersey_size_selection_enabled ?? false,
+        jersey_image_url: event?.jersey_image_url ?? '',
         zones_json: '',
     });
 
@@ -174,6 +213,9 @@ export default function Form({
     function applyConcertTemplate() {
         setRunningTemplateActive(false);
         form.setData('bib_enabled', false);
+        form.setData('jersey_sizes', '[]');
+        form.setData('jersey_size_quantities', '{}');
+        form.setData('jersey_size_selection_enabled', false);
         form.setData('bib_prefix', '');
         form.setData('max_tickets_per_order', 5);
         form.setData('seating_mode', 'zoned');
@@ -206,6 +248,9 @@ export default function Form({
     function applySeminarTemplate() {
         setRunningTemplateActive(false);
         form.setData('bib_enabled', false);
+        form.setData('jersey_sizes', '[]');
+        form.setData('jersey_size_quantities', '{}');
+        form.setData('jersey_size_selection_enabled', false);
         form.setData('bib_prefix', '');
         form.setData('max_tickets_per_order', 5);
         form.setData('seating_mode', 'zoned');
@@ -241,6 +286,9 @@ export default function Form({
         form.setData('event_type', 'offline');
         form.setData('seating_mode', 'zoned');
         form.setData('bib_enabled', false);
+        form.setData('jersey_sizes', '[]');
+        form.setData('jersey_size_quantities', '{}');
+        form.setData('jersey_size_selection_enabled', false);
         form.setData('bib_prefix', '');
         form.setData('max_tickets_per_order', 5);
         setZones([
@@ -287,6 +335,9 @@ export default function Form({
         form.setData('seating_mode', 'zoned');
         form.setData('tagline', 'Race 5K / 10K / Half Marathon');
         form.setData('bib_enabled', true);
+        form.setData('jersey_sizes', JSON.stringify(JERSEY_SIZES));
+        form.setData('jersey_size_quantities', JSON.stringify(Object.fromEntries(JERSEY_SIZES.map((size) => [size, 0]))));
+        form.setData('jersey_size_selection_enabled', false);
         form.setData('bib_prefix', 'BIB-');
         form.setData('bib_start', 1);
         form.setData('bib_digits', 4);
@@ -311,7 +362,7 @@ export default function Form({
                 seat_prefix: '',
                 seat_start: 1,
                 bib_prefix: '10K-',
-                description: 'Jarak 10 km + jersey + medali finisher',
+                description: 'Jarak 10 km + jersey (S–3XL) + medali finisher',
                 badge_color: '#C20E2F',
             },
             {
@@ -322,7 +373,7 @@ export default function Form({
                 seat_prefix: '',
                 seat_start: 1,
                 bib_prefix: 'HM-',
-                description: 'Jarak 21,1 km + jersey + medali finisher',
+                description: 'Jarak 21,1 km + jersey (S–3XL) + medali finisher',
                 badge_color: '#0F172A',
             },
         ]);
@@ -341,6 +392,22 @@ export default function Form({
             }
         } finally {
             setUploadingBanner(false);
+        }
+    }
+
+    async function handleJerseyImageFile(file: File | null) {
+        if (!file) return;
+        setUploadingJerseyImage(true);
+        try {
+            const fd = new FormData();
+            fd.append('banner', file);
+            const res = await fetch('/events/upload-banner', { method: 'POST', body: fd });
+            const json = await res.json();
+            if (json.url) {
+                form.setData('jersey_image_url', json.url);
+            }
+        } finally {
+            setUploadingJerseyImage(false);
         }
     }
 
@@ -850,6 +917,88 @@ export default function Form({
                             )}
 
                             {runningTemplateActive && <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <div className="mb-4 grid gap-4 sm:grid-cols-2">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Upload Foto Jersey (Tidak Wajib)
+                                        <input
+                                            type="file"
+                                            accept=".jpg,.jpeg,.png,.webp"
+                                            onChange={(e) => void handleJerseyImageFile(e.target.files?.[0] ?? null)}
+                                            className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white p-2 text-xs"
+                                        />
+                                        {uploadingJerseyImage && (
+                                            <span className="mt-1 block text-[#C20E2F]">Mengunggah foto jersey...</span>
+                                        )}
+                                    </label>
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        URL Foto Jersey (Opsional)
+                                        <input
+                                            value={form.data.jersey_image_url}
+                                            onChange={(e) => form.setData('jersey_image_url', e.target.value)}
+                                            placeholder="https://... atau /storage/..."
+                                            className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                        />
+                                    </label>
+                                    {form.data.jersey_image_url && (
+                                        <div className="sm:col-span-2 flex items-center gap-3">
+                                            <img
+                                                src={form.data.jersey_image_url}
+                                                alt="Preview Jersey"
+                                                className="h-20 w-20 rounded-xl border border-slate-200 object-cover"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => form.setData('jersey_image_url', '')}
+                                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                            >
+                                                Hapus Foto Jersey
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                                <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.jersey_size_selection_enabled}
+                                        onChange={(e) => form.setData('jersey_size_selection_enabled', e.target.checked)}
+                                    />
+                                    Peserta boleh memilih ukuran jersey saat mendaftar (Tidak Wajib)
+                                </label>
+                                <fieldset className="mt-3">
+                                    <legend className="text-xs font-semibold text-slate-700">Ukuran jersey tersedia (Tidak Wajib)</legend>
+                                    <div className="mt-2 flex flex-wrap gap-3">
+                                        {JERSEY_SIZES.map((size) => {
+                                            const selected = defaultJerseySizes(form.data.jersey_sizes).includes(size);
+                                            return (
+                                                <label key={size} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700">
+                                                    <input type="checkbox" checked={selected} onChange={() => {
+                                                        const next = selected
+                                                            ? defaultJerseySizes(form.data.jersey_sizes).filter((value) => value !== size)
+                                                            : [...defaultJerseySizes(form.data.jersey_sizes), size];
+                                                        form.setData('jersey_sizes', JSON.stringify(JERSEY_SIZES.filter((value) => next.includes(value))));
+                                                    }} />
+                                                    <span>{size}</span>
+                                                    <input
+                                                        type="number"
+                                                        min={1}
+                                                        max={1000000}
+                                                        disabled={!selected}
+                                                        aria-label={`Ketersediaan jersey ukuran ${size}`}
+                                                        placeholder="Jumlah"
+                                                        value={defaultJerseyQuantities(form.data.jersey_size_quantities)[size] ?? ''}
+                                                        onChange={(e) => {
+                                                            const quantities = defaultJerseyQuantities(form.data.jersey_size_quantities);
+                                                            quantities[size] = e.target.value === '' ? 0 : Number(e.target.value);
+                                                            form.setData('jersey_size_quantities', JSON.stringify(quantities));
+                                                        }}
+                                                        className="w-24 rounded-md border border-slate-200 px-2 py-1 text-xs disabled:bg-slate-100"
+                                                    />
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                    {form.data.jersey_size_selection_enabled && <p className="mt-2 text-[11px] text-slate-500">Isi jumlah ketersediaan untuk setiap ukuran yang dicentang.</p>}
+                                </fieldset>
                                 <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
                                     <input
                                         type="checkbox"
@@ -918,8 +1067,9 @@ export default function Form({
                                     )}
                                 </label>
                                 <label className="block text-xs font-semibold text-slate-700">
-                                    Atau URL Banner
+                                    Banner Event * (Upload gambar atau isi URL)
                                     <input
+                                        required
                                         value={form.data.banner_url}
                                         onChange={(e) => form.setData('banner_url', e.target.value)}
                                         placeholder="https://... atau /storage/..."

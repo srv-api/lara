@@ -54,29 +54,6 @@ export function formatAgeBadge(
     }
 }
 
-export const EVENT_CATEGORIES = [
-    'Agama & Spiritualitas',
-    'Aktivitas Sekolah & Kampus',
-    'Bisnis & Keuangan',
-    'Fashion & Kecantikan',
-    'Hobi & Gaya Hidup',
-    'Keluarga & Anak',
-    'Kesehatan & Kebugaran',
-    'Komedi & Pertunjukan',
-    'Lingkungan & Keberlanjutan',
-    'Makanan & Minuman',
-    'Media & Hiburan',
-    'Musik',
-    'Olahraga & Kebugaran',
-    'Otomotif',
-    'Pendidikan',
-    'Pengembangan Diri',
-    'Perjalanan & Alam Terbuka',
-    'Sains & Teknologi',
-    'Seni & Budaya',
-    'Sosial & Politik',
-] as const;
-
 export const LOCALE_LABELS: Record<string, string> = {
     id: 'Indonesia',
     en: 'English',
@@ -98,7 +75,7 @@ export function getLandingCopy(locale: string) {
             heroBadge: 'Creator Monetization & Event Platform',
             heroTitle: 'One Creator Link, Stream Alerts & Instant E-Tickets.',
             heroSubtitle:
-                'Build your petcah.com/username page, display live QRIS tipping overlays in OBS Studio, and sell zoned event tickets with Midtrans Snap.',
+                'Build your petcah.com/username page, display live QRIS tipping overlays in OBS Studio, and sell zoned event tickets.',
             claimPlaceholder: 'username',
             claimBtn: 'Claim Username',
             eventsKicker: 'Event Tickets',
@@ -127,14 +104,14 @@ export function getLandingCopy(locale: string) {
         heroBadge: 'Platform Kreator, Live Stream & E-Ticket',
         heroTitle: 'Satu Link Kreator, Alert Live Stream & Tiket Event.',
         heroSubtitle:
-            'Buat halaman petcah.com/username, tampilkan overlay tip QRIS real-time di OBS Studio, dan jual tiket event dengan zona kursi & Midtrans Snap.',
+            'Buat halaman petcah.com/username, tampilkan overlay tip QRIS real-time di OBS Studio, dan jual tiket event dengan zona kursi.',
         claimPlaceholder: 'username',
         claimBtn: 'Klaim Username',
         eventsKicker: 'Event Tickets',
         eventsTitle: 'Upcoming Events & Ticket Registration',
         eventsSub:
             'Temukan konser, workshop, webinar, dan meetup komunitas-pesan kursi atau zona pilihan Anda dengan e-ticket otomatis.',
-        allCategories: 'Semua Kategori',
+        allCategories: 'Kategori',
         viewTicket: 'Pesan Tiket',
         freeLabel: 'Gratis',
         fromLabel: 'Mulai dari',

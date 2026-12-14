@@ -4,7 +4,6 @@ import { formatDateTime, formatIDR } from '../../lib/petcah';
 
 type DashboardStats = {
     total_dukungan: number;
-    total_tip_revenue: number;
     total_event_revenue: number;
     total_pendapatan: number;
     jumlah_pendukung: number;
@@ -12,17 +11,6 @@ type DashboardStats = {
     events_count: number;
     links_count: number;
     products_count: number;
-};
-
-type RecentTip = {
-    id: number;
-    donor_name: string;
-    donor_email?: string | null;
-    amount: number;
-    message?: string | null;
-    payment_method?: string | null;
-    status: string;
-    created_at: string;
 };
 
 type RecentReg = {
@@ -40,15 +28,12 @@ type RecentReg = {
 
 export default function Index({
     stats,
-    recent_tips,
     recent_registrations,
 }: {
     stats: DashboardStats;
-    recent_tips: RecentTip[];
     recent_registrations: RecentReg[];
 }) {
     const user = (usePage().props as unknown as { auth?: { user?: { name: string; creator?: string | null } } }).auth?.user;
-    const tipSlug = user?.creator?.trim() ? user.creator : user?.name ?? '';
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -64,14 +49,6 @@ export default function Index({
                         </h1>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                        {tipSlug && (
-                            <Link
-                                href={`/tip/${encodeURIComponent(tipSlug)}`}
-                                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-rose-300 hover:text-[#C20E2F]"
-                            >
-                                Lihat Halaman Tip ↗
-                            </Link>
-                        )}
                         <Link
                             href="/events/create"
                             className="rounded-xl bg-[#C20E2F] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#a00b26]"
@@ -84,10 +61,10 @@ export default function Index({
                 {/* 3 Real DB Stat Cards */}
                 <section className="mt-6 grid gap-5 sm:grid-cols-3">
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Dukungan</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Tiket Terkonfirmasi</p>
                         <p className="mt-2 text-3xl font-extrabold text-slate-900">{stats.total_dukungan}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                            Tip sukses + {stats.confirmed_tickets_count} tiket terkonfirmasi
+                            {stats.confirmed_tickets_count} tiket terkonfirmasi
                         </p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -96,7 +73,7 @@ export default function Index({
                             {formatIDR(stats.total_pendapatan)}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                            Tip: {formatIDR(stats.total_tip_revenue)} · Event: {formatIDR(stats.total_event_revenue)}
+                            Dari penjualan tiket event
                         </p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -106,26 +83,6 @@ export default function Index({
                             {stats.events_count} event · {stats.links_count} shortlink · {stats.products_count} produk
                         </p>
                     </div>
-                </section>
-
-                <section className="mt-7 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 className="text-lg font-extrabold text-slate-900">Riwayat Tip Penonton</h2>
-                            <p className="mt-1 text-xs text-slate-500">Daftar donasi yang masuk melalui halaman tipping stream Anda.</p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3"><span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Tip terkumpul: {formatIDR(stats.total_tip_revenue)}</span><Link href="/dashboard/advanced" className="text-xs font-semibold text-[#C20E2F] hover:underline">Lihat analitik →</Link></div>
-                    </div>
-                    {recent_tips.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">Belum ada tip yang masuk.</p> : (
-                        <div className="overflow-x-auto"><table className="w-full min-w-[650px] border-collapse text-left text-xs">
-                            <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Tanggal', 'Donatur', 'Nominal', 'Pesan', 'Status'].map(x => <th key={x} className="px-3 py-2.5">{x}</th>)}</tr></thead>
-                            <tbody className="divide-y divide-slate-100">{recent_tips.map(tip => <tr key={tip.id}>
-                                <td className="whitespace-nowrap px-3 py-3 text-slate-500">{formatDateTime(tip.created_at)}</td><td className="px-3 py-3 font-semibold text-slate-800">{tip.donor_name}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-bold text-emerald-700">{formatIDR(tip.amount)}</td><td className="max-w-xs truncate px-3 py-3 text-slate-500">{tip.message || '-'}</td>
-                                <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${['settlement', 'capture'].includes(tip.status) ? 'bg-emerald-50 text-emerald-700' : tip.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{tip.status === 'settlement' || tip.status === 'capture' ? 'In' : tip.status.charAt(0).toUpperCase() + tip.status.slice(1)}</span></td>
-                            </tr>)}</tbody>
-                        </table></div>
-                    )}
                 </section>
 
                 <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">

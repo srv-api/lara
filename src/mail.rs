@@ -90,13 +90,21 @@ impl EventTicketConfirmedMail {
             .or(event.location.as_deref())
             .unwrap_or("Online Event")
             .to_owned();
+        let ticket_codes_list = reg
+            .ticket_codes
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
+            .filter(|list| !list.is_empty());
+        let ticket_code = ticket_codes_list
+            .map(|list| list.join(", "))
+            .unwrap_or_else(|| reg.ticket_code.clone());
         let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
         Self {
             attendee_name: reg.name.clone(),
             event_title: event.title.clone(),
             event_date: event.starts_at.to_string(),
             event_location: loc,
-            ticket_code: reg.ticket_code.clone(),
+            ticket_code,
             zone_name: reg.zone_name.clone().unwrap_or_else(|| "Reguler".to_owned()),
             seat_list: seats,
             bib_list: bibs,

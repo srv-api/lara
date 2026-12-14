@@ -47,6 +47,18 @@ type EventDetail = {
     is_refundable: boolean;
     status: string;
     bib_enabled: boolean;
+    jersey_sizes?: string | null;
+    jersey_size_selection_enabled: boolean;
+    jersey_image_url?: string | null;
+};
+
+type AdditionalAttendee = {
+    ktp_number: string;
+    name: string;
+    email: string;
+    phone: string;
+    gender: string;
+    jersey_size: string;
 };
 
 type PendingOrder = {
@@ -72,6 +84,7 @@ export default function Show({
     sales_not_started,
     sales_ended,
     pending_order,
+    jersey_size_availability,
 }: {
     event: EventDetail;
     zones: Zone[];
@@ -81,16 +94,22 @@ export default function Show({
     sales_not_started: boolean;
     sales_ended: boolean;
     pending_order: PendingOrder;
+    jersey_size_availability: Record<string, number>;
 }) {
     const page = usePage<SharedProps>();
     const [selectedZoneId, setSelectedZoneId] = useState<number | null>(zones[0]?.id ?? null);
     const [resending, setResending] = useState(false);
+    const [extraAttendees, setExtraAttendees] = useState<AdditionalAttendee[]>([]);
+    const [nikError, setNikError] = useState('');
 
     const form = useForm({
+        ktp_number: '',
         name: '',
         email: '',
         phone: '',
+        gender: '',
         attendee_age: '',
+        jersey_size: '',
         zone_id: zones[0]?.id ?? '',
         quantity: 1,
         agree_age: false,
@@ -99,6 +118,14 @@ export default function Show({
 
     const activeZone = zones.find((z) => z.id === selectedZoneId);
     const unitPrice = activeZone ? Number(activeZone.price) : Number(event.ticket_price);
+    const jerseySizes: string[] = (() => {
+        try {
+            const sizes: unknown = JSON.parse(event.jersey_sizes ?? '[]');
+            return Array.isArray(sizes) ? sizes.filter((size): size is string => typeof size === 'string') : [];
+        } catch {
+            return [];
+        }
+    })();
     const isRunningEvent = event.bib_enabled || /lari|running|marathon|fun run|\b\d+k\b/i.test(
         `${event.title} ${event.tagline ?? ''} ${event.category} ${zones.map((zone) => zone.name).join(' ')}`,
     );
@@ -106,13 +133,70 @@ export default function Show({
     const ageRestricted = !['all', 'kids'].includes(event.age_restriction);
     const closed = event.status !== 'published' || sales_not_started || sales_ended;
 
+    function handleQuantityChange(rawValue: string) {
+        const clamped = Math.max(1, Math.min(event.max_tickets_per_order, Number(rawValue || 1)));
+        form.setData('quantity', clamped);
+        const neededExtra = isRunningEvent ? 0 : Math.max(0, clamped - 1);
+        setExtraAttendees((prev) => {
+            if (prev.length === neededExtra) return prev;
+            if (prev.length > neededExtra) return prev.slice(0, neededExtra);
+            const next = [...prev];
+            while (next.length < neededExtra) {
+                next.push({
+                    ktp_number: '',
+                    name: '',
+                    email: '',
+                    phone: '',
+                    gender: '',
+                    jersey_size: '',
+                });
+            }
+            return next;
+        });
+    }
+
+    function updateExtraAttendee(index: number, field: keyof AdditionalAttendee, value: string) {
+        setExtraAttendees((prev) =>
+            prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item)),
+        );
+    }
+
     function submitBooking(e: FormEvent) {
         e.preventDefault();
+        setNikError('');
+        const effectiveQuantity = isRunningEvent ? 1 : Number(form.data.quantity || 1);
+        const allNiks = [
+            form.data.ktp_number.trim(),
+            ...(effectiveQuantity > 1
+                ? extraAttendees.slice(0, effectiveQuantity - 1).map((a) => a.ktp_number.trim())
+                : []),
+        ].filter(Boolean);
+        if (new Set(allNiks).size !== allNiks.length) {
+            setNikError('Nomor KTP (NIK) setiap peserta harus berbeda.');
+            return;
+        }
+        const serializedAttendees =
+            effectiveQuantity > 1
+                ? JSON.stringify(
+                    extraAttendees.slice(0, effectiveQuantity - 1).map((a) => ({
+                        ktp_number: a.ktp_number || null,
+                        name: a.name,
+                        email: a.email || null,
+                        phone: a.phone || null,
+                        gender: a.gender || null,
+                        jersey_size: a.jersey_size || null,
+                    })),
+                )
+                : null;
         form.transform((data) => ({
             ...data,
             zone_id: selectedZoneId,
-            quantity: isRunningEvent ? 1 : Number(data.quantity || 1),
+            quantity: effectiveQuantity,
             attendee_age: data.attendee_age ? Number(data.attendee_age) : null,
+            ktp_number: data.ktp_number || null,
+            gender: data.gender || null,
+            jersey_size: data.jersey_size || null,
+            attendees_json: serializedAttendees,
         }));
         form.post(`/events/${event.slug}/register`);
     }
@@ -263,7 +347,7 @@ export default function Show({
                                     Cek Email Anda untuk Melanjutkan Pembayaran
                                 </h2>
                                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                    Demi keamanan, tautan pembayaran Midtrans Snap hanya dikirim ke email{' '}
+                                    Demi keamanan, tautan pembayaran hanya dikirim ke email{' '}
                                     <strong className="text-slate-900">{pending_order.email}</strong> dan tidak dibuka di halaman publik ini.
                                 </p>
 
@@ -323,8 +407,8 @@ export default function Show({
                                                     disabled={full}
                                                     onClick={() => setSelectedZoneId(z.id)}
                                                     className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition ${selectedZoneId === z.id
-                                                            ? 'border-[#C20E2F] bg-rose-50/70'
-                                                            : 'border-slate-200 hover:border-rose-200'
+                                                        ? 'border-[#C20E2F] bg-rose-50/70'
+                                                        : 'border-slate-200 hover:border-rose-200'
                                                         } disabled:opacity-50`}
                                                 >
                                                     <div>
@@ -350,6 +434,29 @@ export default function Show({
                                 )}
 
                                 <div className="mt-5 space-y-3.5">
+                                    {nikError && (
+                                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                                            {nikError}
+                                        </div>
+                                    )}
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        No. KTP (NIK) *
+                                        <input
+                                            required
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="\d{16}"
+                                            minLength={16}
+                                            maxLength={16}
+                                            placeholder="16 digit NIK sesuai KTP"
+                                            disabled={closed}
+                                            value={form.data.ktp_number}
+                                            onChange={(e) =>
+                                                form.setData('ktp_number', e.target.value.replace(/\D/g, '').slice(0, 16))
+                                            }
+                                            className="mt-1 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                        />
+                                    </label>
                                     <label className="block text-xs font-semibold text-slate-700">
                                         Nama Lengkap *
                                         <input
@@ -395,12 +502,192 @@ export default function Show({
                                                     max={event.max_tickets_per_order}
                                                     disabled={closed}
                                                     value={form.data.quantity}
-                                                    onChange={(e) => form.setData('quantity', Number(e.target.value))}
+                                                    onChange={(e) => handleQuantityChange(e.target.value)}
                                                     className="mt-1 block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
                                                 />
                                             </label>
                                         )}
                                     </div>
+
+                                    <fieldset className="block text-xs font-semibold text-slate-700">
+                                        <legend className="mb-1.5">Jenis Kelamin *</legend>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            {[
+                                                { value: 'pria', label: 'Pria' },
+                                                { value: 'wanita', label: 'Wanita' },
+                                            ].map((option) => (
+                                                <label
+                                                    key={option.value}
+                                                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${form.data.gender === option.value
+                                                            ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
+                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                        }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="gender"
+                                                        required
+                                                        disabled={closed}
+                                                        value={option.value}
+                                                        checked={form.data.gender === option.value}
+                                                        onChange={(e) => form.setData('gender', e.target.value)}
+                                                        className="h-4 w-4 accent-[#C20E2F]"
+                                                    />
+                                                    <span>{option.label}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+
+                                    {event.jersey_image_url && (
+                                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                            <p className="mb-2 text-xs font-semibold text-slate-700">Foto Jersey</p>
+                                            <img
+                                                src={event.jersey_image_url}
+                                                alt={`Jersey ${event.title}`}
+                                                className="max-h-48 w-full rounded-lg object-contain bg-white"
+                                            />
+                                        </div>
+                                    )}
+
+                                    {event.jersey_size_selection_enabled && jerseySizes.length > 0 && (
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Ukuran Jersey (Tidak Wajib)
+                                            <select
+                                                disabled={closed}
+                                                value={form.data.jersey_size}
+                                                onChange={(e) => form.setData('jersey_size', e.target.value)}
+                                                className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                            >
+                                                <option value="">Pilih ukuran (opsional)</option>
+                                                {jerseySizes.map((size) => (
+                                                    <option key={size} value={size} disabled={(jersey_size_availability[size] ?? 0) <= 0}>
+                                                        {size} · tersedia {jersey_size_availability[size] ?? 0}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <span className="mt-1 block font-normal text-slate-500">Jumlah yang ditampilkan adalah stok tersisa.</span>
+                                        </label>
+                                    )}
+
+                                    {!isRunningEvent && extraAttendees.map((attendee, idx) => (
+                                        <div
+                                            key={idx}
+                                            className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                                        >
+                                            <p className="text-xs font-bold text-slate-800">
+                                                Data Peserta Tiket #{idx + 2}
+                                            </p>
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                No. KTP (NIK) *
+                                                <input
+                                                    required
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    pattern="\d{16}"
+                                                    minLength={16}
+                                                    maxLength={16}
+                                                    placeholder="16 digit NIK sesuai KTP"
+                                                    disabled={closed}
+                                                    value={attendee.ktp_number}
+                                                    onChange={(e) =>
+                                                        updateExtraAttendee(
+                                                            idx,
+                                                            'ktp_number',
+                                                            e.target.value.replace(/\D/g, '').slice(0, 16),
+                                                        )
+                                                    }
+                                                    className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                />
+                                            </label>
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                Nama Lengkap *
+                                                <input
+                                                    required
+                                                    disabled={closed}
+                                                    value={attendee.name}
+                                                    onChange={(e) => updateExtraAttendee(idx, 'name', e.target.value)}
+                                                    className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                />
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <label className="block text-xs font-semibold text-slate-700">
+                                                    Email (Opsional)
+                                                    <input
+                                                        type="email"
+                                                        disabled={closed}
+                                                        value={attendee.email}
+                                                        onChange={(e) => updateExtraAttendee(idx, 'email', e.target.value)}
+                                                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                    />
+                                                </label>
+                                                <label className="block text-xs font-semibold text-slate-700">
+                                                    No. WhatsApp (Opsional)
+                                                    <input
+                                                        disabled={closed}
+                                                        value={attendee.phone}
+                                                        onChange={(e) => updateExtraAttendee(idx, 'phone', e.target.value)}
+                                                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                    />
+                                                </label>
+                                            </div>
+                                            <fieldset className="block text-xs font-semibold text-slate-700">
+                                                <legend className="mb-1.5">Jenis Kelamin *</legend>
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    {[
+                                                        { value: 'pria', label: 'Pria' },
+                                                        { value: 'wanita', label: 'Wanita' },
+                                                    ].map((option) => (
+                                                        <label
+                                                            key={option.value}
+                                                            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${attendee.gender === option.value
+                                                                    ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
+                                                                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                                }`}
+                                                        >
+                                                            <input
+                                                                type="radio"
+                                                                name={`gender-${idx + 2}`}
+                                                                required
+                                                                disabled={closed}
+                                                                value={option.value}
+                                                                checked={attendee.gender === option.value}
+                                                                onChange={(e) =>
+                                                                    updateExtraAttendee(idx, 'gender', e.target.value)
+                                                                }
+                                                                className="h-4 w-4 accent-[#C20E2F]"
+                                                            />
+                                                            <span>{option.label}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            </fieldset>
+                                            {event.jersey_size_selection_enabled && jerseySizes.length > 0 && (
+                                                <label className="block text-xs font-semibold text-slate-700">
+                                                    Ukuran Jersey (Tidak Wajib)
+                                                    <select
+                                                        disabled={closed}
+                                                        value={attendee.jersey_size}
+                                                        onChange={(e) =>
+                                                            updateExtraAttendee(idx, 'jersey_size', e.target.value)
+                                                        }
+                                                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F]"
+                                                    >
+                                                        <option value="">Pilih ukuran (opsional)</option>
+                                                        {jerseySizes.map((size) => (
+                                                            <option
+                                                                key={size}
+                                                                value={size}
+                                                                disabled={(jersey_size_availability[size] ?? 0) <= 0}
+                                                            >
+                                                                {size} · tersedia {jersey_size_availability[size] ?? 0}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                            )}
+                                        </div>
+                                    ))}
 
                                     {ageRestricted && (
                                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">

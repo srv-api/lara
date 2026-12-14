@@ -29,7 +29,6 @@ export default function DashboardNav() {
             href: '/dashboard',
             match: (p: string) => p === '/dashboard' || p.startsWith('/dashboard/advanced'),
         },
-        { label: 'Stream Overlay', href: '/obs-overlay', match: (p: string) => p.startsWith('/obs-overlay') },
         { label: 'Event', href: '/events/my-events', match: (p: string) => p.startsWith('/events') },
         {
             label: 'Link in Bio',
@@ -37,8 +36,6 @@ export default function DashboardNav() {
             match: (p: string) => p.startsWith('/links') || p.startsWith('/shop'),
         },
     ];
-
-    const tipHandle = user?.creator?.trim() ? user.creator : user?.name;
 
     return (
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -73,15 +70,6 @@ export default function DashboardNav() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
-                    {tipHandle && (
-                        <Link
-                            href={`/tip/${encodeURIComponent(tipHandle)}`}
-                            className="hidden rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-rose-300 hover:text-[#C20E2F] sm:inline-flex"
-                        >
-                            Halaman Tip ↗
-                        </Link>
-                    )}
-
                     <div className="relative">
                         <button
                             type="button"

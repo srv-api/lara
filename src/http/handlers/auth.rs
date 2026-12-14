@@ -218,8 +218,11 @@ pub async fn register(
 }
 
 pub async fn login(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Result<Json<Value>> {
+    let ip = input.request().ip().to_string();
+    verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
+
     let limit = Limit::per_minute(5);
-    let key = format!("api_login:{}|{}", input.email, input.request().ip());
+    let key = format!("api_login:{}|{}", input.email, ip);
     rate_limit::check(&key, limit).await??;
 
     let Some(user) = auth.validate(&input.email, &input.password).await? else {

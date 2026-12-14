@@ -13,33 +13,10 @@ use serde_json::json;
 
 use crate::http::handlers::{event_access, event_payments};
 use crate::mail::EventPaymentLinkMail;
-use crate::models::{Event, EventPolicy, EventRegistration, EventZone, User, UserKyc};
+use crate::models::{Event, EventCategory, EventPolicy, EventRegistration, EventZone, User, UserKyc};
 use crate::services::midtrans::{
     confirm_paid_registration, create_snap_transaction, fail_pending_registration, format_rupiah,
 };
-
-pub const EVENT_CATEGORIES: [&str; 20] = [
-    "Agama & Spiritualitas",
-    "Aktivitas Sekolah & Kampus",
-    "Bisnis & Keuangan",
-    "Fashion & Kecantikan",
-    "Hobi & Gaya Hidup",
-    "Keluarga & Anak",
-    "Kesehatan & Kebugaran",
-    "Komedi & Pertunjukan",
-    "Lingkungan & Keberlanjutan",
-    "Makanan & Minuman",
-    "Media & Hiburan",
-    "Musik",
-    "Olahraga & Kebugaran",
-    "Otomotif",
-    "Pendidikan",
-    "Pengembangan Diri",
-    "Perjalanan & Alam Terbuka",
-    "Sains & Teknologi",
-    "Seni & Budaya",
-    "Sosial & Politik",
-];
 
 #[derive(Serialize)]
 pub struct AgeOption {
@@ -161,8 +138,26 @@ pub struct EventFormInput {
     pub bib_start: Option<i32>,
     #[validate(min_value(1), max_value(8))]
     pub bib_digits: Option<i32>,
+    #[validate(max_length(100))]
+    pub jersey_sizes: Option<String>,
+    #[validate(max_length(1000))]
+    pub jersey_size_quantities: Option<String>,
+    pub jersey_size_selection_enabled: Option<bool>,
+    #[validate(max_length(500))]
+    pub jersey_image_url: Option<String>,
     #[validate(max_length(10000))]
     pub zones_json: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+pub struct AttendeeDetail {
+    pub ktp_number: Option<String>,
+    pub name: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub gender: Option<String>,
+    pub attendee_age: Option<i32>,
+    pub jersey_size: Option<String>,
 }
 
 #[laravel::input]
@@ -182,12 +177,21 @@ pub struct RegistrationForm {
     pub email: String,
     #[validate(max_length(30))]
     pub phone: Option<String>,
+    #[validate(max_length(20))]
+    pub ktp_number: Option<String>,
+    #[transform(lowercase)]
+    #[validate(max_length(10))]
+    pub gender: Option<String>,
     #[validate(min_value(0), max_value(120))]
     pub attendee_age: Option<i32>,
+    #[validate(max_length(5))]
+    pub jersey_size: Option<String>,
     pub zone_id: Option<i64>,
     #[validate(min_value(1), max_value(20))]
     pub quantity: Option<i32>,
     pub agree_age: Option<bool>,
+    #[validate(max_length(20000))]
+    pub attendees_json: Option<String>,
     #[validate(max_length(500))]
     pub notes: Option<String>,
 }
@@ -198,6 +202,25 @@ pub struct EventsIndexQuery {
     pub category: String,
     #[default]
     pub search: String,
+}
+
+#[laravel::query]
+pub struct EventSearchQuery {
+    #[default]
+    pub search: String,
+    #[default]
+    pub category: String,
+}
+
+#[derive(Serialize)]
+pub struct EventSearchSuggestion {
+    slug: String,
+    title: String,
+    category: String,
+    starts_at: String,
+    city: Option<String>,
+    venue_name: Option<String>,
+    banner_url: Option<String>,
 }
 
 #[laravel::query]
@@ -212,6 +235,12 @@ pub struct AttendeesQuery {
     pub export: String,
     #[default]
     pub status: String,
+}
+
+#[laravel::query]
+pub struct CheckInQuery {
+    #[default]
+    pub ticket_code: String,
 }
 
 async fn has_approved_kyc(user: &User) -> laravel::Result<bool> {
@@ -252,6 +281,11 @@ fn parse_zones(raw: Option<&str>) -> Vec<ZoneInput> {
         .collect()
 }
 
+fn normalize_nik(raw: Option<&str>) -> Option<String> {
+    raw.map(|value| value.chars().filter(|c| c.is_ascii_digit()).collect::<String>())
+        .filter(|digits| !digits.is_empty())
+}
+
 fn sanitize_decimal_str(val: f64) -> String {
     let clamped = if val.is_finite() && val >= 0.0 { val } else { 0.0 };
     format!("{:.2}", clamped)
@@ -273,8 +307,53 @@ fn is_http_url(value: &str) -> bool {
             .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"))
 }
 
-fn validate_event_form(form: &EventFormInput) -> laravel::Result<()> {
-    if !EVENT_CATEGORIES.contains(&form.category.as_str()) {
+async fn event_category_names() -> laravel::Result<Vec<String>> {
+    Ok(EventCategory::query()
+        .order_by(EventCategory::name)
+        .get()
+        .await?
+        .into_iter()
+        .map(|category| category.name)
+        .collect())
+}
+
+async fn validate_event_form(form: &EventFormInput) -> laravel::Result<()> {
+    let allowed_jersey_sizes = ["S", "M", "L", "XL", "XXL", "3XL"];
+    let jersey_sizes = form
+        .jersey_sizes
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
+        .unwrap_or_default();
+    let jersey_size_quantities = form
+        .jersey_size_quantities
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<std::collections::HashMap<String, i32>>(raw).ok())
+        .unwrap_or_default();
+    if jersey_sizes.len() > allowed_jersey_sizes.len()
+        || jersey_sizes
+            .iter()
+            .any(|size| !allowed_jersey_sizes.contains(&size.as_str()))
+        || jersey_size_quantities
+            .values()
+            .any(|quantity| !(0..=1_000_000).contains(quantity))
+    {
+        invalid!(jersey_sizes => "Pilih ukuran jersey yang valid dengan jumlah ketersediaan non-negatif.");
+    }
+    if form
+        .banner_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .is_none()
+    {
+        invalid!(banner_url => "Gambar banner wajib diisi.");
+    }
+    if EventCategory::query()
+        .filter(EventCategory::name.eq(form.category.clone()))
+        .first()
+        .await?
+        .is_none()
+    {
         invalid!(category => "Kategori event tidak valid.");
     }
     if !matches!(form.event_type.as_str(), "online" | "offline" | "hybrid") {
@@ -321,6 +400,17 @@ fn validate_event_form(form: &EventFormInput) -> laravel::Result<()> {
 
     if let Some(banner) = form.banner_url.as_deref().filter(|value| !value.trim().is_empty()) {
         let path = banner.trim();
+        if !is_http_url(path) && !path.starts_with("/storage/") {
+            return Err(laravel::abort(422));
+        }
+    }
+
+    if let Some(jersey_img) = form
+        .jersey_image_url
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let path = jersey_img.trim();
         if !is_http_url(path) && !path.starts_with("/storage/") {
             return Err(laravel::abort(422));
         }
@@ -483,6 +573,65 @@ async fn reserve_event_registration(
             return Ok(Err("Penjualan tiket event ini sedang ditutup.".to_owned()));
         }
 
+        if event.jersey_size_selection_enabled {
+            let mut requested_sizes: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+            if let Some(size) = form.jersey_size.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                *requested_sizes.entry(size.to_owned()).or_insert(0) += 1;
+            }
+            if let Some(extra) = form
+                .attendees_json
+                .as_deref()
+                .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
+            {
+                for attendee in extra {
+                    if let Some(size) = attendee
+                        .jersey_size
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        *requested_sizes.entry(size.to_owned()).or_insert(0) += 1;
+                    }
+                }
+            }
+            if !requested_sizes.is_empty() {
+                let capacities: std::collections::HashMap<String, i32> = event
+                    .jersey_size_quantities
+                    .as_deref()
+                    .and_then(|raw| serde_json::from_str(raw).ok())
+                    .unwrap_or_default();
+                let registrations = EventRegistration::query()
+                    .filter(EventRegistration::event_id.eq(event.id))
+                    .get()
+                    .await?;
+                for (size, need) in requested_sizes {
+                    let capacity = capacities.get(&size).copied().unwrap_or(0);
+                    let mut taken = 0_i32;
+                    for reg in registrations
+                        .iter()
+                        .filter(|r| matches!(r.status.as_str(), "pending" | "confirmed"))
+                    {
+                        if reg.jersey_size.as_deref() == Some(size.as_str()) {
+                            taken += 1;
+                        }
+                        if let Some(extra) = reg
+                            .attendees_json
+                            .as_deref()
+                            .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
+                        {
+                            taken += extra
+                                .iter()
+                                .filter(|a| a.jersey_size.as_deref() == Some(size.as_str()))
+                                .count() as i32;
+                        }
+                    }
+                    if capacity > 0 && taken + need > capacity {
+                        return Ok(Err(format!("Ukuran jersey {size} sudah habis.")));
+                    }
+                }
+            }
+        }
+
         if !matches!(event.age_restriction.as_str(), "all" | "kids") {
             let minimum_age = event.min_age.unwrap_or(match event.age_restriction.as_str() {
                 "13+" => 13,
@@ -527,6 +676,64 @@ async fn reserve_event_registration(
                 ));
             }
             existing.delete().await?;
+        }
+
+        let mut incoming_niks: Vec<String> = Vec::new();
+        if let Some(nik) = normalize_nik(form.ktp_number.as_deref()) {
+            incoming_niks.push(nik);
+        }
+        let parsed_extra_attendees: Vec<AttendeeDetail> = form
+            .attendees_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|mut attendee| {
+                attendee.ktp_number = normalize_nik(attendee.ktp_number.as_deref());
+                if let Some(ref nik) = attendee.ktp_number {
+                    incoming_niks.push(nik.clone());
+                }
+                attendee
+            })
+            .collect();
+        if !incoming_niks.is_empty() {
+            let mut unique_check = std::collections::HashSet::new();
+            if incoming_niks.iter().any(|nik| !unique_check.insert(nik.as_str())) {
+                return Ok(Err("Nomor KTP (NIK) setiap peserta harus berbeda.".to_owned()));
+            }
+            let event_regs = EventRegistration::query()
+                .filter(EventRegistration::event_id.eq(event.id))
+                .get()
+                .await?;
+            for reg in event_regs {
+                let is_active = reg.status == "confirmed"
+                    || matches!(reg.payment_status.as_str(), "paid" | "free" | "pending");
+                if !is_active {
+                    continue;
+                }
+                if let Some(existing_nik) = normalize_nik(reg.ktp_number.as_deref())
+                    && incoming_niks.contains(&existing_nik)
+                {
+                    return Ok(Err(format!(
+                        "Nomor KTP (NIK) {existing_nik} sudah terdaftar pada event ini."
+                    )));
+                }
+                if let Some(extra) = reg
+                    .attendees_json
+                    .as_deref()
+                    .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
+                {
+                    for attendee in extra {
+                        if let Some(existing_nik) = normalize_nik(attendee.ktp_number.as_deref())
+                            && incoming_niks.contains(&existing_nik)
+                        {
+                            return Ok(Err(format!(
+                                "Nomor KTP (NIK) {existing_nik} sudah terdaftar pada event ini."
+                            )));
+                        }
+                    }
+                }
+            }
         }
 
         let mut zones = EventZone::query()
@@ -599,10 +806,16 @@ async fn reserve_event_registration(
                 &laravel::str::uuid().to_string().replace('-', "")[..8].to_ascii_uppercase()
             )
         });
-        let ticket_code = format!(
-            "TKT-{}",
-            &laravel::str::uuid().to_string().replace('-', "")[..10].to_ascii_uppercase()
-        );
+        let ticket_codes_list: Vec<String> = (0..quantity.max(1))
+            .map(|_| {
+                format!(
+                    "TKT-{}",
+                    &laravel::str::uuid().to_string().replace('-', "")[..10].to_ascii_uppercase()
+                )
+            })
+            .collect();
+        let ticket_code = ticket_codes_list[0].clone();
+        let ticket_codes = Some(serde_json::to_string(&ticket_codes_list)?);
 
         let registration = create!(EventRegistration {
             event_id: event.id,
@@ -611,8 +824,29 @@ async fn reserve_event_registration(
             name: form.name.clone(),
             email: form.email.clone(),
             phone: form.phone.clone(),
+            ktp_number: form
+                .ktp_number
+                .as_deref()
+                .map(|raw| raw.chars().filter(|c| c.is_ascii_digit()).collect::<String>())
+                .filter(|digits| !digits.is_empty()),
+            gender: form
+                .gender
+                .as_deref()
+                .map(str::trim)
+                .filter(|g| !g.is_empty())
+                .map(str::to_owned),
             attendee_age: form.attendee_age,
+            jersey_size: form
+                .jersey_size
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && event.jersey_size_selection_enabled)
+                .map(str::to_owned),
+            attendees_json: (quantity > 1 && !parsed_extra_attendees.is_empty())
+                .then(|| serde_json::to_string(&parsed_extra_attendees).ok())
+                .flatten(),
             ticket_code,
+            ticket_codes,
             quantity,
             unit_price,
             total_amount,
@@ -636,23 +870,20 @@ pub async fn index(Query(query): Query<EventsIndexQuery>) -> laravel::Result<Pag
     if !query.category.trim().is_empty() && query.category != "all" {
         builder = builder.filter(Event::category.eq(query.category.trim().to_owned()));
     }
-    let all = builder.limit(100).get().await?;
-    let term = query.search.trim().to_ascii_lowercase();
-    let events: Vec<Event> = if term.is_empty() {
-        all
-    } else {
-        all.into_iter()
-            .filter(|e| {
-                e.title.to_ascii_lowercase().contains(&term)
-                    || e.city
-                        .as_deref()
-                        .unwrap_or_default()
-                        .to_ascii_lowercase()
-                        .contains(&term)
-                    || e.category.to_ascii_lowercase().contains(&term)
-            })
-            .collect()
-    };
+    let term = query.search.trim();
+    if !term.is_empty() {
+        builder = builder.filter(
+            Event::title.contains(term)
+                | Event::tagline.contains(term)
+                | Event::description.contains(term)
+                | Event::category.contains(term)
+                | Event::event_type.contains(term)
+                | Event::city.contains(term)
+                | Event::venue_name.contains(term)
+                | Event::location.contains(term),
+        );
+    }
+    let events = builder.limit(100).get().await?;
 
     let mut zones_map = serde_json::Map::new();
     for ev in &events {
@@ -664,16 +895,60 @@ pub async fn index(Query(query): Query<EventsIndexQuery>) -> laravel::Result<Pag
         zones_map.insert(ev.id.to_string(), serde_json::to_value(zones)?);
     }
 
+    let categories = event_category_names().await?;
     Ok(inertia::render(
         "Events/Index",
         props! {
             events,
             zones_map => serde_json::Value::Object(zones_map),
-            categories => EVENT_CATEGORIES.to_vec(),
+            categories,
             selected_category => query.category,
             search => query.search,
         },
     ))
+}
+
+pub async fn search_suggestions(
+    Query(query): Query<EventSearchQuery>,
+) -> laravel::Result<Json<Vec<EventSearchSuggestion>>> {
+    let term: String = query.search.trim().chars().take(100).collect();
+    if term.chars().count() < 2 {
+        return Ok(Json(Vec::new()));
+    }
+
+    let mut builder = Event::query()
+        .filter(Event::status.eq("published") & Event::visibility.eq("public") & Event::starts_at.is_future())
+        .filter(
+            Event::title.contains(term.as_str())
+                | Event::tagline.contains(term.as_str())
+                | Event::description.contains(term.as_str())
+                | Event::category.contains(term.as_str())
+                | Event::city.contains(term.as_str())
+                | Event::venue_name.contains(term.as_str())
+                | Event::location.contains(term.as_str()),
+        )
+        .order_by(Event::starts_at);
+    if !query.category.trim().is_empty() && query.category != "all" {
+        builder = builder.filter(Event::category.eq(query.category.trim().to_owned()));
+    }
+
+    let suggestions = builder
+        .limit(7)
+        .get()
+        .await?
+        .into_iter()
+        .map(|event| EventSearchSuggestion {
+            slug: event.slug,
+            title: event.title,
+            category: event.category,
+            starts_at: event.starts_at.to_string(),
+            city: event.city,
+            venue_name: event.venue_name,
+            banner_url: event.banner_url,
+        })
+        .collect();
+
+    Ok(Json(suggestions))
 }
 
 pub async fn my_events(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -805,11 +1080,12 @@ pub async fn create_page(Authenticated(user): Authenticated<User>) -> laravel::R
         )?;
         return Ok(Redirect::to("/kyc").into_response());
     }
+    let categories = event_category_names().await?;
     Ok(inertia::render(
         "Events/Form",
         props! {
             mode => "create",
-            categories => EVENT_CATEGORIES.to_vec(),
+            categories,
             age_restrictions => age_restriction_options(),
             organizer_default => user.creator.clone().unwrap_or(user.name),
         },
@@ -837,7 +1113,7 @@ pub async fn store_event(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<EventFormInput>,
 ) -> laravel::Result<Redirect> {
-    validate_event_form(&form)?;
+    validate_event_form(&form).await?;
     if !has_approved_kyc(&user).await? {
         inertia::flash("error", "Verifikasi KYC diperlukan untuk membuat event.")?;
         return Ok(Redirect::to("/kyc"));
@@ -914,6 +1190,7 @@ pub async fn store_event(
         .map(str::to_owned);
     let bib_start = form.bib_start.unwrap_or(1).clamp(1, 1_000_000);
     let bib_digits = form.bib_digits.unwrap_or(4).clamp(1, 8);
+    let jersey_size_selection_enabled = form.jersey_size_selection_enabled.unwrap_or(false);
     let max_tickets_per_order = if bib_enabled {
         1
     } else {
@@ -960,6 +1237,15 @@ pub async fn store_event(
             bib_prefix,
             bib_start,
             bib_digits,
+            jersey_sizes: form.jersey_sizes,
+            jersey_size_quantities: form.jersey_size_quantities,
+            jersey_size_selection_enabled,
+            jersey_image_url: form
+                .jersey_image_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned),
         })
         .await?;
 
@@ -1015,6 +1301,7 @@ pub async fn edit_page(
         .order_by(EventZone::id)
         .get()
         .await?;
+    let categories = event_category_names().await?;
 
     Ok(inertia::render(
         "Events/Form",
@@ -1022,7 +1309,7 @@ pub async fn edit_page(
             mode => "edit",
             event,
             zones,
-            categories => EVENT_CATEGORIES.to_vec(),
+            categories,
             age_restrictions => age_restriction_options(),
         },
     ))
@@ -1033,7 +1320,7 @@ pub async fn update_event(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<EventFormInput>,
 ) -> laravel::Result<Redirect> {
-    validate_event_form(&form)?;
+    validate_event_form(&form).await?;
     let mut event = Event::query()
         .filter(Event::slug.eq(slug))
         .first()
@@ -1110,6 +1397,9 @@ pub async fn update_event(
         .map(str::to_owned);
     let bib_start = form.bib_start.unwrap_or(event.bib_start).clamp(1, 1_000_000);
     let bib_digits = form.bib_digits.unwrap_or(event.bib_digits).clamp(1, 8);
+    let jersey_size_selection_enabled = form
+        .jersey_size_selection_enabled
+        .unwrap_or(event.jersey_size_selection_enabled);
     let max_tickets_per_order = if bib_enabled {
         1
     } else {
@@ -1182,6 +1472,15 @@ pub async fn update_event(
             bib_prefix,
             bib_start,
             bib_digits,
+            jersey_sizes: form.jersey_sizes,
+            jersey_size_quantities: form.jersey_size_quantities,
+            jersey_size_selection_enabled,
+            jersey_image_url: form
+                .jersey_image_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned),
         })
         .await?;
 
@@ -1370,6 +1669,34 @@ pub async fn show(
     let sales_not_started = event.sales_starts_at.as_ref().is_some_and(ts_is_after_now);
     let sales_ended = event.sales_ends_at.as_ref().is_some_and(ts_is_before_now);
     let age_label = format_age_label(&event);
+    let jersey_size_availability: std::collections::HashMap<String, i32> = if event.jersey_size_selection_enabled {
+        let jersey_capacities: std::collections::HashMap<String, i32> = event
+            .jersey_size_quantities
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        let jersey_registrations = EventRegistration::query()
+            .filter(EventRegistration::event_id.eq(event.id))
+            .get()
+            .await?;
+        let jersey_taken: std::collections::HashMap<String, i32> = jersey_registrations
+            .iter()
+            .filter(|registration| matches!(registration.status.as_str(), "pending" | "confirmed"))
+            .filter_map(|registration| registration.jersey_size.as_ref())
+            .fold(std::collections::HashMap::new(), |mut counts, size| {
+                *counts.entry(size.clone()).or_insert(0) += 1;
+                counts
+            });
+        jersey_capacities
+            .into_iter()
+            .map(|(size, capacity)| {
+                let remaining = (capacity - jersey_taken.get(&size).copied().unwrap_or(0)).max(0);
+                (size, remaining)
+            })
+            .collect()
+    } else {
+        std::collections::HashMap::new()
+    };
 
     Ok(inertia::render(
         "Events/Show",
@@ -1382,6 +1709,7 @@ pub async fn show(
             sales_not_started,
             sales_ended,
             pending_order,
+            jersey_size_availability,
         },
     ))
 }
@@ -1397,6 +1725,26 @@ pub async fn store_registration(
         .await?
         .or_abort(404)?;
     let back_url = format!("/events/{}", event.slug);
+    if form
+        .ktp_number
+        .as_deref()
+        .map(str::trim)
+        .filter(|raw| !raw.is_empty())
+        .is_some_and(|raw| raw.chars().filter(|c| c.is_ascii_digit()).count() != 16)
+    {
+        inertia::flash("error", "Nomor KTP (NIK) harus terdiri dari 16 digit angka.")?;
+        return Ok(Redirect::to(&back_url));
+    }
+    if form
+        .gender
+        .as_deref()
+        .map(str::trim)
+        .filter(|g| !g.is_empty())
+        .is_some_and(|g| !matches!(g, "pria" | "wanita"))
+    {
+        inertia::flash("error", "Pilih jenis kelamin Pria atau Wanita.")?;
+        return Ok(Redirect::to(&back_url));
+    }
     let quantity = form.quantity.unwrap_or(1);
     let event_zones = EventZone::query()
         .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
@@ -1417,6 +1765,80 @@ pub async fn store_registration(
                 .iter()
                 .any(|keyword| name.contains(keyword))
         });
+    let available_jersey_sizes: Vec<String> = event
+        .jersey_sizes
+        .as_deref()
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
+    if event.jersey_size_selection_enabled
+        && form
+            .jersey_size
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_some_and(|size| !available_jersey_sizes.iter().any(|available| available == size))
+    {
+        inertia::flash("error", "Silakan pilih salah satu ukuran jersey yang tersedia.")?;
+        return Ok(Redirect::to(&back_url));
+    }
+    if quantity > 1
+        && let Some(raw_attendees) = form.attendees_json.as_deref().map(str::trim).filter(|s| !s.is_empty())
+    {
+        let Ok(extra) = serde_json::from_str::<Vec<AttendeeDetail>>(raw_attendees) else {
+            return Err(laravel::abort(422));
+        };
+        if extra.len() != (quantity as usize).saturating_sub(1) {
+            inertia::flash("error", "Lengkapi data peserta untuk setiap tiket yang dipesan.")?;
+            return Ok(Redirect::to(&back_url));
+        }
+        let mut seen_niks = std::collections::HashSet::new();
+        if let Some(primary_nik) = normalize_nik(form.ktp_number.as_deref()) {
+            seen_niks.insert(primary_nik);
+        }
+        for attendee in &extra {
+            if attendee.name.trim().len() < 2 {
+                inertia::flash("error", "Nama lengkap setiap peserta wajib diisi.")?;
+                return Ok(Redirect::to(&back_url));
+            }
+            if attendee
+                .ktp_number
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_some_and(|s| s.chars().filter(|c| c.is_ascii_digit()).count() != 16)
+            {
+                inertia::flash("error", "Nomor KTP (NIK) setiap peserta harus 16 digit angka.")?;
+                return Ok(Redirect::to(&back_url));
+            }
+            if let Some(nik) = normalize_nik(attendee.ktp_number.as_deref())
+                && !seen_niks.insert(nik)
+            {
+                inertia::flash("error", "Nomor KTP (NIK) setiap peserta harus berbeda.")?;
+                return Ok(Redirect::to(&back_url));
+            }
+            if attendee
+                .gender
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_some_and(|g| !matches!(g.to_ascii_lowercase().as_str(), "pria" | "wanita"))
+            {
+                inertia::flash("error", "Pilih jenis kelamin Pria atau Wanita untuk setiap peserta.")?;
+                return Ok(Redirect::to(&back_url));
+            }
+            if event.jersey_size_selection_enabled
+                && attendee
+                    .jersey_size
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .is_some_and(|size| !available_jersey_sizes.iter().any(|available| available == size))
+            {
+                inertia::flash("error", "Ukuran jersey peserta tidak tersedia.")?;
+                return Ok(Redirect::to(&back_url));
+            }
+        }
+    }
     if is_running_event && quantity > 1 {
         inertia::flash(
             "error",
@@ -1499,11 +1921,16 @@ pub async fn store_registration(
         } else {
             format!(" Nomor BIB Anda: {}.", bibs.join(", "))
         };
+        let ticket_list = code_list(confirmed.ticket_codes.as_deref());
+        let displayed_tickets = if ticket_list.is_empty() {
+            confirmed.ticket_code.clone()
+        } else {
+            ticket_list.join(", ")
+        };
         inertia::flash(
             "status",
             format!(
-                "Pendaftaran berhasil! Kode e-ticket Anda: {}.{bib_note} Salinan e-ticket dikirim ke email.",
-                confirmed.ticket_code
+                "Pendaftaran berhasil! Kode e-ticket Anda: {displayed_tickets}.{bib_note} Salinan e-ticket dikirim ke email."
             ),
         )?;
         return Ok(Redirect::to(&back_url));
@@ -1566,7 +1993,7 @@ pub async fn store_registration(
 
     inertia::flash(
         "status",
-        "Tautan pembayaran Midtrans Snap telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam untuk menyelesaikan pembayaran.",
+        "Tautan pembayaran telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam untuk menyelesaikan pembayaran.",
     )?;
     Ok(Redirect::to(&back_url))
 }
@@ -1610,7 +2037,14 @@ pub async fn attendees(
             .collect();
         rows.sort_by(|left, right| left.0.cmp(&right.0));
 
-        let esc = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
+        let esc = |v: &str| {
+            let safe = if v.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+                format!("'{v}")
+            } else {
+                v.to_owned()
+            };
+            format!("\"{}\"", safe.replace('"', "\"\""))
+        };
         let mut csv = String::from("\u{FEFF}No,Nomor BIB,Nama,Email,No HP,Zona,Kode Tiket,Status Pembayaran\r\n");
         for (idx, (bib, registration)) in rows.iter().enumerate() {
             csv.push_str(&format!(
@@ -1642,7 +2076,14 @@ pub async fn attendees(
         for (idx, r) in registrations.iter().enumerate() {
             let seats = code_list(r.seat_numbers.as_deref()).join(" | ");
             let bibs = code_list(r.bib_numbers.as_deref()).join(" | ");
-            let esc = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
+            let esc = |v: &str| {
+                let safe = if v.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+                    format!("'{v}")
+                } else {
+                    v.to_owned()
+                };
+                format!("\"{}\"", safe.replace('"', "\"\""))
+            };
             csv.push_str(&format!(
                 "{},{},{},{},{},{},{},{},{},{},{},{},{},{}\r\n",
                 idx + 1,
@@ -1687,12 +2128,18 @@ pub async fn attendees(
                 "name": registration.name,
                 "email": if can_view_contacts { Some(registration.email.as_str()) } else { None },
                 "phone": if can_view_contacts { registration.phone.as_deref() } else { None },
+                "ktp_number": if can_view_contacts { registration.ktp_number.as_deref() } else { None },
+                "gender": registration.gender,
                 "zone_name": registration.zone_name,
                 "quantity": registration.quantity,
                 "seat_numbers": registration.seat_numbers,
                 "bib_numbers": registration.bib_numbers,
+                "jersey_size": registration.jersey_size,
+                "attendees_json": if can_view_contacts { registration.attendees_json.as_deref() } else { None },
                 "total_amount": if can_view_financials { registration.total_amount.to_string() } else { "0".to_owned() },
                 "ticket_code": registration.ticket_code,
+                "ticket_codes": registration.ticket_codes,
+                "checked_in_tickets": registration.checked_in_tickets,
                 "payment_status": registration.payment_status,
                 "status": registration.status,
                 "checked_in_at": registration.checked_in_at.map(|value| value.to_string()),
@@ -1701,7 +2148,13 @@ pub async fn attendees(
         })
         .collect::<Vec<_>>();
     let confirmed_revenue = if can_view_financials { confirmed_revenue } else { 0.0 };
-    let event_view = json!({ "slug": event.slug, "title": event.title, "bib_enabled": event.bib_enabled });
+    let event_view = json!({
+        "slug": event.slug,
+        "title": event.title,
+        "bib_enabled": event.bib_enabled,
+        "jersey_sizes": event.jersey_sizes,
+        "jersey_size_selection_enabled": event.jersey_size_selection_enabled,
+    });
 
     Ok(inertia::render(
         "Events/Attendees",
@@ -1740,22 +2193,53 @@ pub async fn check_in_station(
         .order_by(EventRegistration::created_at.desc())
         .get()
         .await?;
-    let tickets = registrations
-        .iter()
-        .map(|registration| {
-            json!({
+    let mut tickets = Vec::new();
+    for registration in &registrations {
+        let codes = {
+            let list = code_list(registration.ticket_codes.as_deref());
+            if list.is_empty() {
+                vec![registration.ticket_code.clone()]
+            } else {
+                list
+            }
+        };
+        let extra: Vec<AttendeeDetail> = registration
+            .attendees_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        let checked_map: std::collections::BTreeMap<String, String> = registration
+            .checked_in_tickets
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        for (idx, code) in codes.iter().enumerate() {
+            let attendee_name = if idx == 0 {
+                registration.name.clone()
+            } else {
+                extra
+                    .get(idx - 1)
+                    .map(|a| a.name.clone())
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| format!("{} (Tiket #{})", registration.name, idx + 1))
+            };
+            let per_ticket_checked_in = checked_map
+                .get(code)
+                .cloned()
+                .or_else(|| registration.checked_in_at.map(|ts| ts.to_string()));
+            tickets.push(json!({
                 "id": registration.id,
-                "name": registration.name,
-                "ticket_code": registration.ticket_code,
+                "name": attendee_name,
+                "ticket_code": code,
                 "zone_name": registration.zone_name,
                 "quantity": registration.quantity,
                 "bib_numbers": registration.bib_numbers,
                 "status": registration.status,
                 "payment_status": registration.payment_status,
-                "checked_in_at": registration.checked_in_at,
-            })
-        })
-        .collect::<Vec<_>>();
+                "checked_in_at": per_ticket_checked_in,
+            }));
+        }
+    }
     Ok(inertia::render(
         "Events/CheckinStation",
         props! {
@@ -1767,6 +2251,7 @@ pub async fn check_in_station(
 
 pub async fn check_in(
     Params((slug, id)): Params<(String, i64)>,
+    Query(query): Query<CheckInQuery>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let event = Event::query()
@@ -1786,14 +2271,142 @@ pub async fn check_in(
         )?;
         return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
     }
-    if reg.checked_in_at.is_some() {
-        inertia::flash("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali.")?;
-        return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
+
+    let requested_code = Some(query.ticket_code.trim().to_owned()).filter(|s| !s.is_empty());
+
+    let all_codes = {
+        let list = code_list(reg.ticket_codes.as_deref());
+        if list.is_empty() {
+            vec![reg.ticket_code.clone()]
+        } else {
+            list
+        }
+    };
+    let mut checked_map: std::collections::BTreeMap<String, String> = reg
+        .checked_in_tickets
+        .as_deref()
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
+
+    let now = laravel::now();
+    let now_str = now.to_string();
+
+    if let Some(code) = requested_code {
+        let Some(matched_code) = all_codes.iter().find(|c| c.eq_ignore_ascii_case(&code)).cloned() else {
+            return Err(laravel::abort(404));
+        };
+        if checked_map.contains_key(&matched_code) || reg.checked_in_at.is_some() {
+            inertia::flash("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali.")?;
+            return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
+        }
+        checked_map.insert(matched_code, now_str);
+    } else {
+        if reg.checked_in_at.is_some() {
+            inertia::flash("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali.")?;
+            return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
+        }
+        for code in &all_codes {
+            checked_map.entry(code.clone()).or_insert_with(|| now_str.clone());
+        }
     }
+
+    let all_checked_in = all_codes.iter().all(|code| checked_map.contains_key(code));
+    let checked_in_tickets = Some(serde_json::to_string(&checked_map)?);
+    let checked_in_at = if all_checked_in {
+        Some(now.into())
+    } else {
+        reg.checked_in_at
+    };
     update!(reg {
-        checked_in_at: Some(laravel::now())
+        checked_in_tickets,
+        checked_in_at,
     })
     .await?;
     inertia::flash("status", "Status check-in peserta diperbarui.")?;
     Ok(Redirect::to(format!("/events/{}/check-in", event.slug)))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct VerifyEventInput {
+    #[validate(required, min_length(2), max_length(300))]
+    pub query: String,
+}
+
+pub async fn verify_page() -> Page {
+    let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
+    inertia::render("Events/Verify", props! { app_url })
+}
+
+fn extract_event_slug(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some((_, after)) = trimmed.split_once("/events/") {
+        return after
+            .split(['?', '#', '/'])
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+    }
+    trimmed
+        .trim_matches('/')
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase()
+}
+
+pub async fn verify_event(Valid(form): Valid<VerifyEventInput>) -> laravel::Result<Json<serde_json::Value>> {
+    let raw = form.query.trim();
+    let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
+
+    let slug = extract_event_slug(raw);
+    if slug.is_empty() {
+        return Ok(Json(json!({
+            "success": true,
+            "kind": "event",
+            "found": false,
+            "verified": false,
+            "message": "Masukkan tautan halaman event atau slug yang valid."
+        })));
+    }
+
+    let Some(event) = Event::query().filter(Event::slug.eq(slug)).first().await? else {
+        return Ok(Json(json!({
+            "success": true,
+            "kind": "event",
+            "found": false,
+            "verified": false,
+            "message": "Halaman event tidak ditemukan di Petcah. Pastikan domain dan tautan event benar."
+        })));
+    };
+
+    let organizer = User::find(event.user_id).await?;
+    let kyc_verified = if let Some(ref org) = organizer {
+        has_approved_kyc(org).await?
+    } else {
+        false
+    };
+    let is_published = event.status == "published";
+    let verified = is_published && kyc_verified;
+
+    Ok(Json(json!({
+        "success": true,
+        "kind": "event",
+        "found": true,
+        "verified": verified,
+        "event": {
+            "title": event.title,
+            "slug": event.slug,
+            "category": event.category,
+            "starts_at": event.starts_at.to_string(),
+            "city": event.city,
+            "venue_name": event.venue_name,
+            "organizer_name": event.organizer_name.or_else(|| organizer.map(|u| u.creator.unwrap_or(u.name))),
+            "status": event.status,
+            "kyc_verified": kyc_verified,
+            "official_url": format!("{app_url}/events/{}", event.slug),
+        }
+    })))
 }

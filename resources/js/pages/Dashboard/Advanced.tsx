@@ -5,13 +5,10 @@ import { formatDateOnly, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type Summary = {
     combined_revenue: number;
-    tip_revenue: number;
     event_revenue: number;
     ledger_income: number;
     ledger_expense: number;
-    total_donations: number;
     unique_supporters: number;
-    avg_tip: number;
     confirmed_tickets: number;
     total_events: number;
     published_events: number;
@@ -24,13 +21,10 @@ type Summary = {
 
 type TrendPoint = {
     date: string;
-    tip_revenue: number;
     event_revenue: number;
-    tip_count: number;
     ticket_count: number;
 };
 
-type SourceItem = { name: string; amount: number };
 type CategoryItem = { category: string; events_count: number; tickets: number; revenue: number };
 type PaymentItem = { method: string; count: number; amount: number };
 type SupporterItem = { name: string; email: string; count: number; total_amount: number };
@@ -59,7 +53,6 @@ type EventPerf = {
     revenue: number;
 };
 type LinkPerf = { id: number; title: string; url: string; clicks: number };
-type RecentTip = { id: number; donor_name: string; amount: number; message?: string | null; payment_method?: string; created_at: string };
 type RecentReg = {
     id: number;
     event_title: string;
@@ -76,36 +69,28 @@ export default function Advanced(props: {
     range: string;
     summary: Summary;
     revenue_trend: TrendPoint[];
-    revenue_sources: SourceItem[];
     category_breakdown: CategoryItem[];
     payment_breakdown: PaymentItem[];
-    media_share_breakdown: { with_media_count: number; with_media_amount: number; regular_count: number; regular_amount: number };
     top_supporters: SupporterItem[];
     zone_utilization: ZoneItem[];
     event_performance: EventPerf[];
     top_links: LinkPerf[];
-    recent_tips: RecentTip[];
     recent_registrations: RecentReg[];
     kyc_status: string;
-    has_overlay: boolean;
     has_payout_account: boolean;
 }) {
     const {
         range,
         summary,
         revenue_trend,
-        revenue_sources,
         category_breakdown,
         payment_breakdown,
-        media_share_breakdown,
         top_supporters,
         zone_utilization,
         event_performance,
         top_links,
-        recent_tips,
         recent_registrations,
         kyc_status,
-        has_overlay,
         has_payout_account,
     } = props;
 
@@ -124,10 +109,9 @@ export default function Advanced(props: {
         });
     }
 
-    const totalSource = revenue_sources.reduce((acc, s) => acc + s.amount, 0) || 1;
     const maxTrend = Math.max(
         1,
-        ...revenue_trend.map((d) => d.tip_revenue + d.event_revenue),
+        ...revenue_trend.map((d) => d.event_revenue),
     );
     const maxCategory = Math.max(1, ...category_breakdown.map((c) => c.revenue));
 
@@ -184,16 +168,9 @@ export default function Advanced(props: {
                 <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p className="text-xs font-semibold uppercase text-slate-500">Pendapatan Gabungan</p>
-                        <p className="mt-2 text-2xl font-extrabold text-[#C20E2F]">{formatIDR(summary.combined_revenue)}</p>
+                        <p className="mt-2 text-2xl font-extrabold text-[#C20E2F]">{formatIDR(summary.event_revenue + summary.ledger_income)}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                            Tip + Tiket Event + Ledger Masuk
-                        </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-xs font-semibold uppercase text-slate-500">Pendapatan Tip Live</p>
-                        <p className="mt-2 text-2xl font-extrabold text-slate-900">{formatIDR(summary.tip_revenue)}</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                            {summary.total_donations} transaksi · rata-rata {formatIDR(summary.avg_tip)}
+                            Tiket Event + Ledger Masuk
                         </p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -217,9 +194,6 @@ export default function Advanced(props: {
                     <Link href="/kyc" className={`rounded-full px-3 py-1 font-semibold ${kyc_status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                         Status KYC: {kyc_status}
                     </Link>
-                    <Link href="/obs-overlay" className={`rounded-full px-3 py-1 font-semibold ${has_overlay ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
-                        OBS Overlay: {has_overlay ? 'Aktif' : 'Belum Diatur'}
-                    </Link>
                     <Link href="/settings" className={`rounded-full px-3 py-1 font-semibold ${has_payout_account ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
                         Rekening Payout: {has_payout_account ? 'Tersedia' : 'Perlu Dilengkapi'}
                     </Link>
@@ -228,18 +202,15 @@ export default function Advanced(props: {
                     </span>
                 </section>
 
-                {/* Charts Row 1: Daily Revenue Trend + Source Breakdown */}
+                {/* Daily event revenue trend */}
                 <div className="mt-6 grid gap-6 lg:grid-cols-3">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h2 className="text-base font-bold text-slate-900">Tren Pendapatan Harian (Tip vs Event)</h2>
+                        <h2 className="text-base font-bold text-slate-900">Tren Pendapatan Tiket Event</h2>
                                 <p className="text-xs text-slate-500">Visualisasi pemasukan harian sesuai filter periode aktif</p>
                             </div>
                             <div className="flex items-center gap-4 text-xs font-medium">
-                                <span className="flex items-center gap-1.5">
-                                    <span className="h-2.5 w-2.5 rounded-sm bg-[#C20E2F]" /> Tip Live
-                                </span>
                                 <span className="flex items-center gap-1.5">
                                     <span className="h-2.5 w-2.5 rounded-sm bg-slate-800" /> Tiket Event
                                 </span>
@@ -251,18 +222,15 @@ export default function Advanced(props: {
                         ) : (
                             <div className="mt-6 flex h-56 items-end gap-2 overflow-x-auto border-b border-slate-200 pb-2">
                                 {revenue_trend.map((pt) => {
-                                    const total = pt.tip_revenue + pt.event_revenue;
+                                    const total = pt.event_revenue;
                                     const hTotal = Math.max(8, Math.round((total / maxTrend) * 180));
-                                    const hTip = total > 0 ? Math.round((pt.tip_revenue / total) * hTotal) : 0;
-                                    const hEvent = Math.max(0, hTotal - hTip);
                                     return (
                                         <div key={pt.date} className="group flex min-w-[38px] flex-1 flex-col items-center">
                                             <div className="mb-1 hidden rounded bg-slate-900 px-2 py-1 text-[10px] text-white group-hover:block">
                                                 {formatIDR(total)}
                                             </div>
                                             <div className="flex w-7 flex-col justify-end overflow-hidden rounded-t-md">
-                                                {hEvent > 0 && <div style={{ height: hEvent }} className="w-full bg-slate-800" />}
-                                                {hTip > 0 && <div style={{ height: hTip }} className="w-full bg-[#C20E2F]" />}
+                                                {hTotal > 0 && <div style={{ height: hTotal }} className="w-full bg-slate-800" />}
                                             </div>
                                             <span className="mt-1.5 text-[10px] font-medium text-slate-500">
                                                 {pt.date.slice(5)}
@@ -274,46 +242,6 @@ export default function Advanced(props: {
                         )}
                     </section>
 
-                    {/* Revenue Sources + Media Share Breakdown */}
-                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h2 className="text-base font-bold text-slate-900">Komposisi Sumber Pendapatan</h2>
-                        <div className="mt-5 space-y-4">
-                            {revenue_sources.map((src, idx) => {
-                                const pct = Math.round((src.amount / totalSource) * 100);
-                                const barColors = ['bg-[#C20E2F]', 'bg-slate-800', 'bg-emerald-600'];
-                                return (
-                                    <div key={src.name}>
-                                        <div className="flex justify-between text-xs font-semibold">
-                                            <span className="text-slate-700">{src.name}</span>
-                                            <span className="text-slate-900">{formatIDR(src.amount)} ({pct}%)</span>
-                                        </div>
-                                        <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                                            <div
-                                                className={`h-full rounded-full ${barColors[idx % barColors.length]}`}
-                                                style={{ width: `${pct}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        <div className="mt-6 border-t border-slate-100 pt-5">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Media Share vs Reguler</h3>
-                            <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                                <div className="rounded-xl bg-rose-50 p-3">
-                                    <p className="font-semibold text-[#C20E2F]">Dengan Media Share</p>
-                                    <p className="mt-1 text-base font-extrabold text-slate-900">{media_share_breakdown.with_media_count} tip</p>
-                                    <p className="text-slate-600">{formatIDR(media_share_breakdown.with_media_amount)}</p>
-                                </div>
-                                <div className="rounded-xl bg-slate-100 p-3">
-                                    <p className="font-semibold text-slate-700">Tip Pesan Biasa</p>
-                                    <p className="mt-1 text-base font-extrabold text-slate-900">{media_share_breakdown.regular_count} tip</p>
-                                    <p className="text-slate-600">{formatIDR(media_share_breakdown.regular_amount)}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
                 </div>
 
                 {/* Charts Row 2: Category Breakdown + Payment Methods + Top Supporters */}
@@ -510,7 +438,7 @@ export default function Advanced(props: {
                     </div>
                 </section>
 
-                {/* Recent Tips, Top Links, Recent Registrations */}
+                {/* Top Links and Recent Registrations */}
                 <div className="mt-6 grid gap-6 lg:grid-cols-3">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                         <h2 className="text-base font-bold text-slate-900">Top Shortlinks</h2>
@@ -531,24 +459,6 @@ export default function Advanced(props: {
                         )}
                     </section>
 
-                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h2 className="text-base font-bold text-slate-900">Riwayat Tip Terbaru</h2>
-                        <div className="mt-4 divide-y divide-slate-100 text-sm">
-                            {recent_tips.length === 0 ? (
-                                <p className="text-slate-500">Belum ada tip.</p>
-                            ) : (
-                                recent_tips.map((t) => (
-                                    <div key={t.id} className="flex justify-between py-2.5">
-                                        <div className="min-w-0">
-                                            <p className="truncate font-semibold">{t.donor_name}</p>
-                                            <p className="text-xs text-slate-400">{formatDateTime(t.created_at)}</p>
-                                        </div>
-                                        <span className="font-bold text-[#C20E2F]">{formatIDR(t.amount)}</span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </section>
 
                     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                         <h2 className="text-base font-bold text-slate-900">Pendaftar Terkonfirmasi</h2>

@@ -209,9 +209,14 @@ fn build_sheet_xml(rows: &[Vec<CellValue>]) -> String {
             let cell_ref = format!("{}{row_num}", col_letter(c_idx));
             match cell {
                 CellValue::Text(s) => {
+                    let safe = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+                        format!("'{s}")
+                    } else {
+                        s.clone()
+                    };
                     body.push_str(&format!(
                         r#"<c r="{cell_ref}" t="inlineStr"{style}><is><t>{}</t></is></c>"#,
-                        xml_escape(s)
+                        xml_escape(&safe)
                     ));
                 }
                 CellValue::Int(n) => {

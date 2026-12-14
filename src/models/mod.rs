@@ -1,4 +1,5 @@
 mod domain;
+mod event_category;
 mod user;
 
 pub use domain::{
@@ -8,4 +9,5 @@ pub use domain::{
     PersonalAccessToken, Product, ProductPolicy, Subscription, Tip, Transaction, TransactionPolicy, UserKyc,
     UserKycPolicy,
 };
+pub use event_category::EventCategory;
 pub use user::{User, UserFactory};

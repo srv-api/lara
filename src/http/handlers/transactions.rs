@@ -117,7 +117,7 @@ pub async fn dashboard(
         let amt = f64::from(t.amount);
         tip_revenue += amt;
         let pm = if t.payment_type.trim().is_empty() {
-            "Midtrans Snap".to_owned()
+            "Checkout".to_owned()
         } else {
             t.payment_type.clone()
         };
@@ -195,7 +195,7 @@ pub async fn dashboard(
                 .payment_type
                 .clone()
                 .filter(|m| !m.is_empty())
-                .unwrap_or_else(|| "Midtrans Snap".to_owned());
+                .unwrap_or_else(|| "Checkout".to_owned());
             let pm_entry = payment_map.entry(pm).or_insert((0, 0.0));
             pm_entry.0 += 1;
             pm_entry.1 += amt;

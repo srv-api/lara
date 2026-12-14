@@ -26,7 +26,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/auth/resend-verification", account_access::resend_verification_api)
         .middleware(Throttle::per_minute(3).bucket("api-email-verification"));
-    route.post("/midtrans/webhook", tips::webhook);
+    route
+        .post("/midtrans/webhook", tips::webhook)
+        .middleware(Throttle::per_minute(120).bucket("midtrans-webhook"));
 
     route.middleware(Authenticate::via::<SanctumTokens>()).group(|route| {
         route.get("/auth/me", auth::me);

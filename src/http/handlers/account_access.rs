@@ -184,6 +184,9 @@ pub async fn social_callback(
         };
 
         if let Some(mut user) = User::first_where(User::email.eq(email)).await? {
+            if user.google_id.as_deref().is_some_and(|existing| existing != profile.id) {
+                return Ok(Redirect::to("/login").with("error", "Email ini sudah tertaut dengan akun Google lain."));
+            }
             update!(user {
                 google_id: &profile.id,
                 email_verified_at: user.email_verified_at.unwrap_or_else(|| laravel::now().into())

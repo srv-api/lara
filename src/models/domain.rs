@@ -288,6 +288,11 @@ pub struct Event {
     pub bib_start: i32,
     #[default]
     pub bib_digits: i32,
+    pub jersey_sizes: Option<String>,
+    pub jersey_size_quantities: Option<String>,
+    #[default]
+    pub jersey_size_selection_enabled: bool,
+    pub jersey_image_url: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -364,9 +369,15 @@ pub struct EventRegistration {
     pub name: String,
     pub email: String,
     pub phone: Option<String>,
+    pub ktp_number: Option<String>,
+    pub gender: Option<String>,
     pub attendee_age: Option<i32>,
+    pub jersey_size: Option<String>,
+    pub attendees_json: Option<String>,
     pub notes: Option<String>,
     pub ticket_code: String,
+    pub ticket_codes: Option<String>,
+    pub checked_in_tickets: Option<String>,
     #[default]
     pub status: String,
     pub checked_in_at: Option<Timestamp>,

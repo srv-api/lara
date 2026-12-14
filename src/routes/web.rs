@@ -62,7 +62,7 @@ pub fn routes(route: &mut Router) {
     route.get("/refund", pages::refund);
     route.get("/refund-policy", pages::refund);
     route.get("/blog", pages::blog);
-    route.get("/blog/cara-mudah-buat-event-di-petcah-com", pages::blog_show);
+    route.get("/blog/{slug}", pages::blog_show);
     route.get("/overlays", pages::overlays);
     route.get("/docs", pages::docs);
     route
@@ -80,68 +80,44 @@ pub fn routes(route: &mut Router) {
     route
         .get("/dashboard/advanced/registrations", dashboard::registrations)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post(
-        "/dashboard/advanced/registrations/verify",
-        dashboard::verify_registration,
-    );
-    route.post(
-        "/dashboard/advanced/registrations/{id}/check-in",
-        dashboard::check_in_registration,
-    );
-    route.post("/dashboard/advanced/withdrawals", dashboard::request_withdrawal);
-    route.post("/dashboard/transactions", transactions::store_web);
-    route.delete("/dashboard/transactions/{transaction}", transactions::destroy_web);
     route
         .get("/settings", settings::index)
         .middleware((Authenticate, AuthUrlSignature));
-    route.put("/settings/profile", settings::update_profile);
-    route.put("/settings/password", settings::change_password);
-    route.put("/settings/theme", settings::update_theme);
-    route.post("/settings/bank", settings::connect_bank);
-    route.delete("/settings/bank", settings::disconnect_bank);
     route
         .get("/kyc", kyc::index)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/kyc", kyc::store);
     route
         .get("/kyc/review", kyc::review)
         .middleware((Authenticate, AuthUrlSignature));
     route
         .get("/kyc/{id}/document/{kind}", kyc::document)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/kyc/{id}/approve", kyc::approve);
-    route.post("/kyc/{id}/reject", kyc::reject);
     route
         .get("/obs-overlay", obs_overlay::index)
         .middleware((Authenticate, AuthUrlSignature));
-    route.put("/obs-overlay", obs_overlay::update_settings);
-    route.post("/obs-overlay/regenerate-token", obs_overlay::regenerate);
-    route.post("/obs-overlay/test-alert", obs_overlay::test_alert);
     route.get("/overlay/{token}", obs_overlay::show);
     route.get("/overlay/{token}/data", obs_overlay::data);
     route.post("/overlay/{token}/mark-shown/{id}", obs_overlay::mark_shown);
     route.get("/shop", async || Redirect::to("/links/create"));
-    route.post("/shop", products::store);
-    route.delete("/shop/{product}", products::destroy);
-    route.put("/shop/{product}/toggle", products::toggle);
     route
         .get("/links/create", links::index_page)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/links", links::store_browser);
-    route.delete("/links/{link}", links::destroy_browser);
     route.get("/community", community::index);
     route
         .get("/community/create", community::create_page)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/community", community::store);
     route.get("/community/post/{slug}", community::show);
-    route.post("/community/post/{slug}/vote", community::vote_post);
-    route.post("/community/post/{slug}/comments", community::store_comment);
-    route.post("/community/comments/{id}/vote", community::vote_comment);
-    route.delete("/community/post/{slug}", community::destroy_post);
-    route.delete("/community/comments/{id}", community::destroy_comment);
     route.get("/events", events::index);
-    route.post("/events/{slug}/register", events::store_registration);
+    route
+        .get("/events/search-suggestions", events::search_suggestions)
+        .middleware(Throttle::per_minute(180).bucket("event-search-suggestions"));
+    route
+        .post("/events/{slug}/register", events::store_registration)
+        .middleware(Throttle::per_minute(10).bucket("event-register"));
+    route.get("/events/verify", events::verify_page);
+    route
+        .post("/events/verify", events::verify_event)
+        .middleware(Throttle::per_minute(20).bucket("event-verify"));
     route
         .get("/events/create", events::create_page)
         .middleware((Authenticate, AuthUrlSignature));
@@ -151,34 +127,70 @@ pub fn routes(route: &mut Router) {
     route
         .get("/events/{slug}/access", event_access::index)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/events/{slug}/access", event_access::store);
-    route.put("/events/{slug}/access/{member_id}", event_access::update_member);
-    route.delete("/events/{slug}/access/{member_id}", event_access::destroy);
     route.get("/event-invitations/{token}", event_access::show_invitation);
-    route.post("/event-invitations/accept", event_access::accept);
-    route.delete(
-        "/events/{slug}/access/invitations/{invitation_id}",
-        event_access::revoke_invitation,
-    );
-    route.post("/events", events::store_event);
-    route.post("/events/upload-banner", events::upload_banner);
     route
         .get("/events/{slug}/edit", events::edit_page)
         .middleware((Authenticate, AuthUrlSignature));
-    route.put("/events/{slug}", events::update_event);
-    route.put("/events/{slug}/toggle-status", events::toggle_status);
-    route.delete("/events/{slug}", events::destroy_event);
     route
         .get("/events/{slug}/check-in", events::check_in_station)
         .middleware((Authenticate, AuthUrlSignature));
     route
         .get("/events/{slug}/attendees", events::attendees)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/events/{slug}/attendees/{id}/check-in", events::check_in);
     route
         .get("/events/{slug}/promos", event_promos::index)
         .middleware((Authenticate, AuthUrlSignature));
-    route.post("/events/{slug}/promos", event_promos::store);
+
+    route.middleware(Authenticate).group(|route| {
+        route.post(
+            "/dashboard/advanced/registrations/verify",
+            dashboard::verify_registration,
+        );
+        route.post(
+            "/dashboard/advanced/registrations/{id}/check-in",
+            dashboard::check_in_registration,
+        );
+        route.post("/dashboard/advanced/withdrawals", dashboard::request_withdrawal);
+        route.post("/dashboard/transactions", transactions::store_web);
+        route.delete("/dashboard/transactions/{transaction}", transactions::destroy_web);
+        route.put("/settings/profile", settings::update_profile);
+        route.put("/settings/password", settings::change_password);
+        route.put("/settings/theme", settings::update_theme);
+        route.post("/settings/bank", settings::connect_bank);
+        route.delete("/settings/bank", settings::disconnect_bank);
+        route.post("/kyc", kyc::store);
+        route.post("/kyc/{id}/approve", kyc::approve);
+        route.post("/kyc/{id}/reject", kyc::reject);
+        route.put("/obs-overlay", obs_overlay::update_settings);
+        route.post("/obs-overlay/regenerate-token", obs_overlay::regenerate);
+        route.post("/obs-overlay/test-alert", obs_overlay::test_alert);
+        route.post("/shop", products::store);
+        route.delete("/shop/{product}", products::destroy);
+        route.put("/shop/{product}/toggle", products::toggle);
+        route.post("/links", links::store_browser);
+        route.delete("/links/{link}", links::destroy_browser);
+        route.post("/community", community::store);
+        route.post("/community/post/{slug}/vote", community::vote_post);
+        route.post("/community/post/{slug}/comments", community::store_comment);
+        route.post("/community/comments/{id}/vote", community::vote_comment);
+        route.delete("/community/post/{slug}", community::destroy_post);
+        route.delete("/community/comments/{id}", community::destroy_comment);
+        route.post("/events/{slug}/access", event_access::store);
+        route.put("/events/{slug}/access/{member_id}", event_access::update_member);
+        route.delete("/events/{slug}/access/{member_id}", event_access::destroy);
+        route.post("/event-invitations/accept", event_access::accept);
+        route.delete(
+            "/events/{slug}/access/invitations/{invitation_id}",
+            event_access::revoke_invitation,
+        );
+        route.post("/events", events::store_event);
+        route.post("/events/upload-banner", events::upload_banner);
+        route.put("/events/{slug}", events::update_event);
+        route.put("/events/{slug}/toggle-status", events::toggle_status);
+        route.delete("/events/{slug}", events::destroy_event);
+        route.post("/events/{slug}/attendees/{id}/check-in", events::check_in);
+        route.post("/events/{slug}/promos", event_promos::store);
+    });
     route.get("/promo/{code}", event_promos::show);
     route
         .post("/promo/{code}", event_promos::redeem)
@@ -195,9 +207,13 @@ pub fn routes(route: &mut Router) {
             event_payments::download_qr,
         )
         .middleware(ValidateSignature);
-    route.post("/events/{slug}/payment/{order_id}/resend", event_payments::resend);
+    route
+        .post("/events/{slug}/payment/{order_id}/resend", event_payments::resend)
+        .middleware(Throttle::per_minute(3).bucket("event-payment-resend"));
     route.get("/events/{slug}", events::show);
-    route.post("/events/{slug}/registrations", events::store_registration);
+    route
+        .post("/events/{slug}/registrations", events::store_registration)
+        .middleware(Throttle::per_minute(10).bucket("event-register"));
     for locale in ["en", "id", "ms", "th", "ja", "ko"] {
         route.get(&format!("/{locale}"), welcome::show_locale);
     }

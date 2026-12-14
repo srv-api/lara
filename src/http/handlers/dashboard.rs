@@ -1,27 +1,17 @@
 use std::collections::HashSet;
 
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::models::{Event, EventRegistration, EventWithdrawal, Link, Product, Tip, Transaction, User};
+use crate::models::{Event, EventRegistration, EventWithdrawal, Link, Product, Tip, Transaction, User, UserKyc};
 use crate::services::xlsx::{CellValue, Worksheet, build_workbook};
-
-#[derive(Serialize)]
-struct DashboardRecentTip {
-    id: i64,
-    donor_name: String,
-    donor_email: Option<String>,
-    amount: i32,
-    message: Option<String>,
-    payment_method: Option<String>,
-    status: String,
-    created_at: String,
-}
 
 #[derive(Serialize)]
 struct DashboardRecentReg {
@@ -104,12 +94,6 @@ pub(crate) fn ts_in_range(ts_str: &str, cutoff_ymd: Option<&str>) -> bool {
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let tips = Tip::query()
-        .filter(Tip::user_id.eq(user.id))
-        .order_by(Tip::created_at.desc())
-        .get()
-        .await?;
-
     let events = Event::query()
         .filter(Event::user_id.eq(user.id))
         .order_by(Event::created_at.desc())
@@ -119,22 +103,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let links_count = Link::query().filter(Link::user_id.eq(user.id)).count().await?;
     let products_count = Product::query().filter(Product::user_id.eq(user.id)).count().await?;
 
-    let mut total_tip_revenue: i64 = 0;
     let mut supporters: HashSet<String> = HashSet::new();
-    for tip in &tips {
-        if tip.order_id.starts_with("TEST-") || !["settlement", "capture"].contains(&tip.status.as_str()) {
-            continue;
-        }
-        total_tip_revenue += i64::from(tip.amount);
-        let key = tip
-            .donor_email
-            .as_deref()
-            .filter(|e| !e.trim().is_empty())
-            .map(str::to_ascii_lowercase)
-            .unwrap_or_else(|| tip.donor_name.to_ascii_lowercase());
-        supporters.insert(key);
-    }
-
     let mut all_regs: Vec<DashboardRecentReg> = Vec::new();
     let mut total_event_revenue: f64 = 0.0;
     let mut confirmed_tickets_count: i64 = 0;
@@ -167,34 +136,13 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     all_regs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     all_regs.truncate(8);
 
-    let recent_tips: Vec<DashboardRecentTip> = tips
-        .iter()
-        .filter(|tip| !tip.order_id.starts_with("TEST-"))
-        .take(15)
-        .map(|t| DashboardRecentTip {
-            id: t.id,
-            donor_name: t.donor_name.clone(),
-            donor_email: t.donor_email.clone(),
-            amount: t.amount,
-            message: t.message.clone(),
-            payment_method: Some(t.payment_type.clone()),
-            status: t.status.clone(),
-            created_at: t.created_at.to_string(),
-        })
-        .collect();
-
-    let settled_tips_count = tips
-        .iter()
-        .filter(|tip| !tip.order_id.starts_with("TEST-") && ["settlement", "capture"].contains(&tip.status.as_str()))
-        .count() as i64;
-    let total_pendapatan = (total_tip_revenue as f64) + total_event_revenue;
+    let total_pendapatan = total_event_revenue;
 
     Ok(inertia::render(
         "Dashboard/Index",
         props! {
             stats => json!({
-                "total_dukungan": settled_tips_count + confirmed_tickets_count,
-                "total_tip_revenue": total_tip_revenue,
+                "total_dukungan": confirmed_tickets_count,
                 "total_event_revenue": total_event_revenue,
                 "total_pendapatan": total_pendapatan,
                 "jumlah_pendukung": supporters.len(),
@@ -203,7 +151,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "links_count": links_count,
                 "products_count": products_count,
             }),
-            recent_tips,
             recent_registrations => all_regs,
         },
     ))
@@ -494,14 +441,38 @@ pub async fn verify_registration(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<VerifyTicketInput>,
 ) -> laravel::Result<Json<serde_json::Value>> {
-    let Some(reg) = EventRegistration::query()
-        .filter(EventRegistration::ticket_code.eq(form.ticket_code.trim().to_owned()))
+    let lookup = form.ticket_code.trim().to_owned();
+    let reg = if let Some(found) = EventRegistration::query()
+        .filter(EventRegistration::ticket_code.eq(lookup.clone()))
         .first()
         .await?
-    else {
-        return Ok(Json(
-            json!({ "success": false, "message": "Kode tiket tidak ditemukan." }),
-        ));
+    {
+        found
+    } else {
+        let user_events = Event::query().filter(Event::user_id.eq(user.id)).get().await?;
+        let mut matched = None;
+        'outer: for ev in user_events {
+            let regs = EventRegistration::query()
+                .filter(EventRegistration::event_id.eq(ev.id))
+                .get()
+                .await?;
+            for r in regs {
+                if r.ticket_codes
+                    .as_deref()
+                    .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
+                    .is_some_and(|codes| codes.iter().any(|c| c.eq_ignore_ascii_case(&lookup)))
+                {
+                    matched = Some(r);
+                    break 'outer;
+                }
+            }
+        }
+        let Some(found) = matched else {
+            return Ok(Json(
+                json!({ "success": false, "message": "Kode tiket tidak ditemukan." }),
+            ));
+        };
+        found
     };
     let Some(event) = Event::find(reg.event_id).await? else {
         return Ok(Json(json!({ "success": false, "message": "Event tidak ditemukan." })));
@@ -539,8 +510,30 @@ pub async fn request_withdrawal(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<WithdrawalInput>,
 ) -> laravel::Result<Redirect> {
+    if !form.amount.is_finite() || !(10_000.0..=1_000_000_000.0).contains(&form.amount) {
+        invalid!(amount => "Nominal penarikan tidak valid (minimal Rp 10.000).");
+    }
+
+    let kyc_approved = user.role == "superadmin"
+        || UserKyc::query()
+            .filter(UserKyc::user_id.eq(user.id) & UserKyc::status.eq("approved"))
+            .first()
+            .await?
+            .is_some();
+    if !kyc_approved {
+        inertia::flash(
+            "error",
+            "Verifikasi KYC Anda harus disetujui sebelum melakukan penarikan dana.",
+        )?;
+        return Ok(Redirect::to("/kyc"));
+    }
+
     let event_id = if let Some(eid) = form.event_id {
-        eid
+        let event = Event::find(eid).await?.or_abort(404)?;
+        if event.user_id != user.id {
+            return Err(laravel::abort(403));
+        }
+        event.id
     } else {
         Event::query()
             .filter(Event::user_id.eq(user.id))
@@ -550,17 +543,72 @@ pub async fn request_withdrawal(
             .map(|e| e.id)
             .unwrap_or(0)
     };
-    create!(EventWithdrawal {
-        user_id: user.id,
-        event_id,
-        amount: form.amount.round() as i64,
-        bank_provider: form.bank_name,
-        bank_account_identifier: form.account_number,
-        bank_account_name: form.account_holder,
-        admin_note: form.notes,
-        status: "pending",
+
+    let requested_amount = form.amount.round() as i64;
+    let created = db::transaction(async |_| {
+        let user_events = Event::query()
+            .filter(Event::user_id.eq(user.id))
+            .lock_for_update()
+            .get()
+            .await?;
+
+        let mut total_earned: i64 = 0;
+        let settled_tips = Tip::query()
+            .filter(Tip::user_id.eq(user.id) & Tip::status.eq("settlement"))
+            .get()
+            .await?;
+        for tip in settled_tips {
+            total_earned = total_earned.saturating_add(i64::from(tip.amount));
+        }
+
+        for ev in &user_events {
+            let regs = EventRegistration::query()
+                .filter(EventRegistration::event_id.eq(ev.id) & EventRegistration::status.eq("confirmed"))
+                .get()
+                .await?;
+            for reg in regs {
+                if matches!(reg.payment_status.as_str(), "paid" | "free") {
+                    total_earned = total_earned.saturating_add(dec_to_f64(&reg.total_amount).round() as i64);
+                }
+            }
+        }
+
+        let existing_withdrawals = EventWithdrawal::query()
+            .filter(EventWithdrawal::user_id.eq(user.id))
+            .lock_for_update()
+            .get()
+            .await?;
+        let reserved_or_paid: i64 = existing_withdrawals
+            .iter()
+            .filter(|w| !matches!(w.status.as_str(), "rejected" | "cancelled" | "failed"))
+            .map(|w| w.amount)
+            .fold(0_i64, i64::saturating_add);
+
+        let available_balance = total_earned.saturating_sub(reserved_or_paid);
+        if requested_amount > available_balance {
+            return Ok(false);
+        }
+
+        create!(EventWithdrawal {
+            user_id: user.id,
+            event_id,
+            amount: requested_amount,
+            bank_provider: form.bank_name.trim().to_owned(),
+            bank_account_identifier: form.account_number.trim().to_owned(),
+            bank_account_name: form.account_holder.trim().to_owned(),
+            admin_note: form.notes,
+            status: "pending",
+        })
+        .await?;
+
+        Ok(true)
     })
     .await?;
+
+    if !created {
+        invalid!(amount => "Saldo tersedia tidak mencukupi untuk jumlah penarikan tersebut.");
+    }
+
     inertia::flash("status", "Permintaan penarikan dana telah diajukan.")?;
     Ok(Redirect::to("/dashboard/advanced"))
 }

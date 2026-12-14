@@ -574,7 +574,7 @@ export default function Show({
                             {payment.formatted}
                         </p>
                         <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-slate-500">
-                            Pilih metode pembayaran di Midtrans Snap, seperti QRIS, e-wallet, virtual account, atau
+                            Pilih metode pembayaran, seperti QRIS, e-wallet, virtual account, atau
                             kartu.
                         </p>
                         <button
