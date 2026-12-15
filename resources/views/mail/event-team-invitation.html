@@ -1,0 +1,10 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <h1>Undangan mengelola event</h1>
+    <p>{{ inviter_name }} mengundang Anda membantu mengelola <strong>{{ event_title }}</strong>.</p>
+    <p>Peran: <strong>{{ role_name }}</strong></p>
+    <p>Undangan berlaku sampai {{ expires_at }}.</p>
+    <p><a href="{{ invitation_url }}">Terima undangan</a></p>
+    <p>Jika Anda tidak mengenal pengirim undangan ini, abaikan email ini.</p>
+{% endblock %}

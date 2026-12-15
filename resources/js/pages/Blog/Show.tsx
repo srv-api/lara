@@ -1,0 +1,105 @@
+import { Head, Link } from '@inertiajs/react';
+
+type Article = {
+    slug: string;
+    category: string;
+    title: string;
+    subtitle: string;
+    date: string;
+    readTime: string;
+    image: string;
+    intro: string;
+    sectionTitle: string;
+    steps: { title: string; body: string }[];
+    closingTitle: string;
+    closingBody: string;
+};
+
+const ARTICLES: Record<string, Article> = {
+    'cara-mudah-buat-event-di-petcah-com': {
+        slug: 'cara-mudah-buat-event-di-petcah-com',
+        category: 'Panduan event',
+        title: 'Cara Mudah Buat Event di Petcah.com',
+        subtitle: 'Siapkan acara dan temukan pesertanya. Dengan Petcah, Anda bisa menyusun halaman event dan membagikannya ke komunitas dalam beberapa langkah.',
+        date: '12 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/blog-image/cara-mudah-buat-event-petcah.png',
+        intro: 'Mengadakan konser, workshop, webinar, atau meetup komunitas kini lebih praktis. Halaman event membantu Anda menyampaikan informasi acara, mengatur tiket, dan mengarahkan peserta ke satu tautan yang mudah dibagikan.',
+        sectionTitle: 'Cara membuat event di Petcah',
+        steps: [
+            { title: 'Masuk ke akun Petcah', body: 'Buka Petcah.com dan masuk ke akun kreator Anda. Belum punya akun? Daftar terlebih dahulu agar event tersimpan di dashboard.' },
+            { title: 'Buka halaman Buat Event', body: 'Pilih menu Event, lalu tekan tombol Buat Event. Anda akan masuk ke formulir untuk menyusun halaman acara.' },
+            { title: 'Lengkapi informasi acara', body: 'Isi nama dan deskripsi event, kategori, jenis acara, jadwal, serta informasi lokasi atau tautan online. Gunakan deskripsi yang jelas agar calon peserta tahu apa yang akan mereka ikuti.' },
+            { title: 'Atur tiket dan kapasitas', body: 'Tentukan apakah event gratis atau berbayar, harga tiket, dan jumlah peserta yang tersedia. Periksa kembali detail harga dan kuota sebelum menyimpan.' },
+            { title: 'Tambahkan banner dan publikasikan', body: 'Pilih gambar banner yang mewakili acara. Setelah semua informasi diperiksa, simpan event dan bagikan tautannya melalui media sosial atau komunitas Anda.' },
+        ],
+        closingTitle: 'Sebelum membagikan event',
+        closingBody: 'Cek kembali tanggal, zona waktu, lokasi, harga, dan kapasitas tiket. Pastikan banner dan deskripsi sudah mewakili acara Anda. Setelah siap, bagikan tautan event kepada audiens agar mereka dapat melihat detail dan mendaftar.',
+    },
+    'tips-sukses-mengelola-event-lari-dan-fun-run': {
+        slug: 'tips-sukses-mengelola-event-lari-dan-fun-run',
+        category: 'Panduan running',
+        title: 'Tips Sukses Mengelola Event Lari & Fun Run',
+        subtitle: 'Mulai dari pembagian kategori jarak, penomoran BIB otomatis, hingga pengelolaan race pack dan jersey peserta.',
+        date: '14 Desember 2026',
+        readTime: '5 menit baca',
+        image: '/cities/jakarta.jpg',
+        intro: 'Event lari membutuhkan ketelitian data peserta yang lebih tinggi dibanding acara biasa karena setiap pelari memerlukan nomor BIB unik, data identitas valid, dan ukuran jersey yang sesuai.',
+        sectionTitle: 'Langkah menyiapkan event lari di Petcah',
+        steps: [
+            { title: 'Gunakan Template Running', body: 'Saat membuat event, pilih Template Running agar kategori jarak seperti 5K, 10K, dan Half Marathon langsung tersusun beserta prefix BIB masing-masing.' },
+            { title: 'Aktifkan penomoran BIB otomatis', body: 'Tentukan awalan BIB, angka mulai, dan jumlah digit. Sistem akan menerbitkan nomor BIB secara berurutan begitu pembayaran peserta terkonfirmasi.' },
+            { title: 'Siapkan opsi jersey (opsional)', body: 'Unggah foto desain jersey dan tentukan ukuran serta stok yang tersedia jika race pack menyertakan jersey.' },
+            { title: 'Validasi identitas unik per peserta', body: 'Pastikan setiap peserta mengisi NIK dan data diri yang berbeda sehingga proses pengambilan race pack dan check-in di hari H berjalan tertib.' },
+        ],
+        closingTitle: 'Menjelang hari perlombaan',
+        closingBody: 'Ekspor daftar peserta beserta nomor BIB dalam format CSV dari halaman Peserta untuk memudahkan panitia saat pembagian race pack.',
+    },
+    'strategi-check-in-cepat-tanpa-antrean-panjang': {
+        slug: 'strategi-check-in-cepat-tanpa-antrean-panjang',
+        category: 'Operasional event',
+        title: 'Strategi Check-in Cepat Tanpa Antrean Panjang',
+        subtitle: 'Kurangi penumpukan di pintu masuk dengan pemindaian kode tiket QR, pembagian peran tim, dan alur gerbang yang rapi.',
+        date: '14 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/cities/bandung.jpg',
+        intro: 'Kesan pertama peserta dimulai dari gerbang masuk. Proses verifikasi tiket yang lambat dapat menyebabkan antrean panjang dan mengganggu jadwal dimulainya acara.',
+        sectionTitle: 'Cara mempercepat proses check-in',
+        steps: [
+            { title: 'Undang tim panitia check-in', body: 'Gunakan fitur Akses Tim Event untuk mengundang petugas khusus dengan peran Check-in Staff tanpa perlu membagikan akses finansial.' },
+            { title: 'Gunakan Mesin Check-in kamera', body: 'Buka halaman Check-in Station di ponsel atau laptop panitia, lalu aktifkan kamera untuk memindai barcode atau mengetik kode tiket secara langsung.' },
+            { title: 'Satu kode tiket per peserta', body: 'Untuk pesanan lebih dari satu tiket, setiap tiket memiliki kode unik tersendiri sehingga peserta dalam satu rombongan tetap bisa check-in terpisah.' },
+            { title: 'Pisahkan jalur berdasarkan zona', body: 'Siapkan papan petunjuk jelas antara jalur VIP, Reguler, dan penukaran kendala agar arus masuk tetap lancar.' },
+        ],
+        closingTitle: 'Pantau kehadiran secara langsung',
+        closingBody: 'Statistik jumlah peserta yang sudah check-in dapat dipantau langsung dari halaman Peserta sehingga panitia tahu kapan acara siap dimulai.',
+    },
+};
+
+export default function Show({ slug = 'cara-mudah-buat-event-di-petcah-com' }: { slug?: string }) {
+    const article = ARTICLES[slug] ?? ARTICLES['cara-mudah-buat-event-di-petcah-com'];
+    return (
+        <main className="min-h-screen bg-[#faf9f6] text-[#171717]">
+            <Head title={`${article.title} - Blog petcah.`} />
+            <header className="border-b border-black/10 bg-white">
+                <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8"><Link href="/" className="text-xl font-extrabold tracking-tight">petcah<span className="text-[#C20E2F]">.</span></Link><Link href="/blog" className="text-sm font-semibold text-slate-600 hover:text-[#C20E2F]">← Semua artikel</Link></div>
+            </header>
+            <article className="mx-auto max-w-4xl px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
+                <nav className="font-mono text-xs text-slate-400"><Link href="/blog" className="hover:text-[#C20E2F]">Blog</Link><span className="px-2">/</span><span className="text-slate-600">{article.category}</span></nav>
+                <header className="mt-8"><span className="rounded-full bg-[#C20E2F]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{article.category}</span><h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">{article.title}</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">{article.subtitle}</p><p className="mt-5 font-mono text-xs text-slate-400">{article.date} <span className="px-2">·</span> {article.readTime}</p></header>
+                <div className="relative mt-10 min-h-64 overflow-hidden rounded-3xl bg-[#31080d] sm:min-h-[420px]">
+                    <img src={article.image} alt={article.title} className="absolute inset-0 h-full w-full object-cover" />
+                </div>
+                <div className="prose mt-10 max-w-none text-[15px] leading-8 text-slate-700">
+                    <p>{article.intro}</p>
+                    <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#171717]">{article.sectionTitle}</h2>
+                    <div className="mt-6 space-y-0 divide-y divide-black/10 border-y border-black/10">{article.steps.map((step, index) => <section key={step.title} className="grid gap-3 py-6 sm:grid-cols-[3rem_1fr]"><span className="font-mono text-sm font-bold text-[#C20E2F]">0{index + 1}</span><div><h3 className="text-lg font-bold text-[#171717]">{step.title}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{step.body}</p></div></section>)}</div>
+                    <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#171717]">{article.closingTitle}</h2>
+                    <p className="mt-4">{article.closingBody}</p>
+                </div>
+                <aside className="mt-12 rounded-3xl bg-[#171717] p-7 text-white sm:p-9"><p className="font-mono text-xs uppercase tracking-[0.2em] text-[#ffb5bf]">Siap mulai?</p><h2 className="mt-3 text-2xl font-bold">Wujudkan event Anda di Petcah.</h2><p className="mt-2 text-sm leading-6 text-white/60">Buat halaman acara dan mulai ajak komunitas bergabung.</p><Link href="/events/create" className="mt-6 inline-flex rounded-full bg-[#C20E2F] px-5 py-3 text-sm font-bold text-white hover:bg-[#a00b26]">Buat Event <span className="ml-2">→</span></Link></aside>
+                <div className="mt-10 border-t border-black/10 pt-6"><Link href="/blog" className="text-sm font-semibold text-[#C20E2F]">← Kembali ke Blog petcah.</Link></div>
+            </article>
+        </main>
+    );
+}

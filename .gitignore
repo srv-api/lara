@@ -1,0 +1,26 @@
+# Rust
+/target
+
+# Node and Vite
+/node_modules
+/.vite
+
+# Vite build output and dev server hot file
+/public/build
+/public/hot
+
+# Vite SSR bundle
+/bootstrap/ssr
+
+# Local environment
+.env
+.env.production
+/.cargo/config.local.toml
+
+target-bio-check/
+target/
+
+/target-security-check/
+
+target/
+target-*/

@@ -1,0 +1,30 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+<h1>Selesaikan Pembayaran Tiket Anda</h1>
+<p>Halo <strong>{{ attendee_name }}</strong>,</p>
+<p>
+    Pemesanan tiket Anda untuk event <strong>{{ event_title }}</strong> telah kami catat.
+    Demi keamanan, tautan pembayaran hanya dikirimkan ke email ini dan tidak dibuka di halaman publik.
+</p>
+
+{% call mail.panel() %}
+<strong>Kode Order:</strong> {{ order_id }}<br>
+<strong>Zona / Kategori:</strong> {{ zone_name }}<br>
+<strong>Jumlah Tiket:</strong> {{ quantity }}<br>
+<strong>Total Pembayaran:</strong> {{ total_formatted }}<br>
+<strong>Jadwal Event:</strong> {{ event_date }}<br>
+<strong>Lokasi:</strong> {{ event_location }}
+{% endcall %}
+
+<p>Klik tombol di bawah ini untuk menyelesaikan pembayaran (berlaku {{ expires_hours }} jam):</p>
+
+{{ mail.button("Bayar Tiket Sekarang", payment_url) }}
+{% endblock %}
+
+{% block subcopy %}
+{% call mail.subcopy() %}
+Jika tombol tidak berfungsi, salin dan buka tautan berikut di browser Anda: {{ payment_url }}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,2 @@
+cargo::rerun-if-changed=database/migrations
+cargo::rerun-if-changed=database/schema

@@ -1,0 +1,11 @@
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\inout/1ecbccdd9f4cab8b\out\inout-1ecbccdd9f4cab8b.d: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\errors.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout_buf.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\reserved.rs
+
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\inout/1ecbccdd9f4cab8b\out\libinout-1ecbccdd9f4cab8b.rlib: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\errors.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout_buf.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\reserved.rs
+
+C:\Users\Lenovo\Documents\lara\target-mail-check\debug\build\inout/1ecbccdd9f4cab8b\out\libinout-1ecbccdd9f4cab8b.rmeta: C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\lib.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\errors.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout_buf.rs C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\reserved.rs
+
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\lib.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\errors.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\inout_buf.rs:
+C:\Users\Lenovo\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\inout-0.2.6\src\reserved.rs:

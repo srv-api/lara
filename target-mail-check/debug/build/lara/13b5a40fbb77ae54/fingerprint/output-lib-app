@@ -1,0 +1,83 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["mimalloc","thiserror","tokio"]}
+{"$message_type":"diagnostic","message":"cannot find module or crate `db` in this scope","code":{"code":"E0433","explanation":"An undeclared crate, module, or type was used.\n\nErroneous code example:\n\n```compile_fail,E0433\nlet map = HashMap::new();\n// error: failed to resolve: use of undeclared type `HashMap`\n```\n\nPlease verify you didn't misspell the type/module's name or that you didn't\nforget to import it:\n\n```\nuse std::collections::HashMap; // HashMap has been imported.\nlet map: HashMap<u32, u32> = HashMap::new(); // So it can be used!\n```\n\nIf you've expected to use a crate name:\n\n```compile_fail\nuse ferris_wheel::BigO;\n// error: failed to resolve: use of undeclared module or unlinked crate\n```\n\nMake sure the crate has been added as a dependency in `Cargo.toml`.\n\nTo use a module from your current crate, add the `crate::` prefix to the path.\n"},"level":"error","spans":[{"file_name":"src\\http\\handlers\\tips.rs","byte_start":9275,"byte_end":9277,"line_start":254,"line_end":254,"column_start":5,"column_end":7,"is_primary":true,"text":[{"text":"    db::transaction(async |_| {","highlight_start":5,"highlight_end":7}],"label":"use of unresolved module or unlinked crate `db`","suggested_replacement":null,"suggestion_applicability":null,"expansion":null}],"children":[{"message":"if you wanted to use a crate named `db`, use `cargo add db` to add it to your `Cargo.toml`","code":null,"level":"help","spans":[],"children":[],"rendered":null}],"rendered":"\u001b[1m\u001b[91merror[E0433]\u001b[0m\u001b[1m\u001b[97m: cannot find module or crate `db` in this scope\u001b[0m\n   \u001b[1m\u001b[96m--> \u001b[0msrc\\http\\handlers\\tips.rs:254:5\n    \u001b[1m\u001b[96m|\u001b[0m\n\u001b[1m\u001b[96m254\u001b[0m \u001b[1m\u001b[96m|\u001b[0m     db::transaction(async |_| {\n    \u001b[1m\u001b[96m|\u001b[0m     \u001b[1m\u001b[91m^^\u001b[0m \u001b[1m\u001b[91muse of unresolved module or unlinked crate `db`\u001b[0m\n    \u001b[1m\u001b[96m|\u001b[0m\n    \u001b[1m\u001b[96m= \u001b[0m\u001b[1m\u001b[97mhelp\u001b[0m: if you wanted to use a crate named `db`, use `cargo add db` to add it to your `Cargo.toml`\n\n"}
+{"$message_type":"diagnostic","message":"internal compiler error: encountered incremental compilation error with evaluate_obligation(1162e987e3773b14-6379a5eddfe9ed7c)","code":null,"level":"error","spans":[],"children":[{"message":"please follow the instructions below to create a bug report with the provided information","code":null,"level":"note","spans":[],"children":[],"rendered":null},{"message":"for incremental compilation bugs, having a reproduction is vital","code":null,"level":"note","spans":[],"children":[],"rendered":null},{"message":"an ideal reproduction consists of the code before and some patch that then triggers the bug when applied and compiled again","code":null,"level":"note","spans":[],"children":[],"rendered":null},{"message":"as a workaround, you can run `cargo clean -p app` or `cargo clean` to allow your project to compile","code":null,"level":"note","spans":[],"children":[],"rendered":null}],"rendered":"\u001b[1m\u001b[91merror\u001b[0m\u001b[1m\u001b[97m: internal compiler error: encountered incremental compilation error with evaluate_obligation(1162e987e3773b14-6379a5eddfe9ed7c)\u001b[0m\n  \u001b[1m\u001b[96m|\u001b[0m\n  \u001b[1m\u001b[96m= \u001b[0m\u001b[1m\u001b[97mnote\u001b[0m: please follow the instructions below to create a bug report with the provided information\n  \u001b[1m\u001b[96m= \u001b[0m\u001b[1m\u001b[97mnote\u001b[0m: for incremental compilation bugs, having a reproduction is vital\n  \u001b[1m\u001b[96m= \u001b[0m\u001b[1m\u001b[97mnote\u001b[0m: an ideal reproduction consists of the code before and some patch that then triggers the bug when applied and compiled again\n  \u001b[1m\u001b[96m= \u001b[0m\u001b[1m\u001b[97mnote\u001b[0m: as a workaround, you can run `cargo clean -p app` or `cargo clean` to allow your project to compile\n\n"}
+
+thread 'rustc' (22460) panicked at /rustc-dev/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/compiler/rustc_middle\src\verify_ich.rs:82:9:
+Found unstable fingerprints for evaluate_obligation(1162e987e3773b14-6379a5eddfe9ed7c): Ok(EvaluatedToOk)
+stack backtrace:
+   0:     0x7ffc19e9aa89 - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7ffc19e9aa89 - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7ffc19e9aa89 - std::sys::backtrace::_print_fmt
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\sys\backtrace.rs:74
+   3:     0x7ffc19e9aa89 - std::sys::backtrace::impl$0::print::impl$0::fmt
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\sys\backtrace.rs:44
+   4:     0x7ffc19ec435e - core::fmt::write
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\fmt\mod.rs:0
+   5:     0x7ffc19eaaf34 - core::io::write::default_write_fmt
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\io\write.rs:402
+   6:     0x7ffc19eaaf34 - core::io::write::Write::write_fmt<std::sys::stdio::windows::Stderr>
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\io\write.rs:335
+   7:     0x7ffc19e6f075 - std::sys::backtrace::BacktraceLock::print
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\sys\backtrace.rs:47
+   8:     0x7ffc19e6f075 - std::panicking::default_hook::closure$0
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\panicking.rs:289
+   9:     0x7ffc19e8bc50 - std::panicking::default_hook
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\panicking.rs:316
+  10:     0x7ffc1b9ce76d - core[3fbff8228775ffc2]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[8b3239357b7e9f5f]::Level, &str), usize), <((rustc_lint_defs[8b3239357b7e9f5f]::Level, &str), usize) as core[3fbff8228775ffc2]::cmp::PartialOrd>::lt>
+  11:     0x7ffc19e8c084 - std::panicking::panic_with_hook
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\panicking.rs:819
+  12:     0x7ffc19e6f14e - std::panicking::panic_handler::closure$0
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\panicking.rs:685
+  13:     0x7ffc19e6b52f - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\sys\backtrace.rs:182
+  14:     0x7ffc19e6fc4e - std::panicking::panic_handler
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\panicking.rs:676
+  15:     0x7ffc1e1e0f3d - core::panicking::panic_fmt
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\panicking.rs:80
+  16:     0x7ffc1dd7d48e - rustc_middle[67b8dcea729b20ae]::verify_ich::incremental_verify_ich_failed
+  17:     0x7ffc198833d0 - <rustc_privacy[7185ee40066e70db]::DefIdsToImplsCollector as rustc_privacy[7185ee40066e70db]::DefIdVisitor>::visit_def_id
+  18:     0x7ffc1aef4ee7 - RINvMs6_NtCsgH1AxAXuWgl_9hashbrown3rawINtB6_8RawTableTNtCs5v2s5QUtsPX_12rustc_hir_id11ItemLocalIdINtNtCs5tl1yFn7Ubu_4core6result6ResultTNtNtCs16xQV3CKNgQ_9rustc_hir3def7DefKindNtNtCsgVSABoCGlo8_10rustc_span6def_id5DefIdENtB2S_15ErrorGuaranteedEEE14reserve_
+  19:     0x7ffc1af9d75e - rustc_query_impl[6293657ddc2cb6fd]::query_system
+  20:     0x7ffc1b2a3ef6 - <rustc_trait_selection[2d9880e777c2a254]::traits::fulfill::FulfillProcessor as rustc_data_structures[e66d8b16d6d27018]::obligation_forest::ObligationProcessor>::process_obligation
+  21:     0x7ffc1b0fde63 - <rustc_data_structures[e66d8b16d6d27018]::obligation_forest::ObligationForest<rustc_trait_selection[2d9880e777c2a254]::traits::fulfill::PendingPredicateObligation>>::process_obligations::<rustc_trait_selection[2d9880e777c2a254]::traits::fulfill::FulfillProcessor>
+  22:     0x7ffc1a1f97b3 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  23:     0x7ffc1a171e47 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  24:     0x7ffc1a175675 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  25:     0x7ffc1a171606 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  26:     0x7ffc1a175675 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  27:     0x7ffc1a1f021a - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  28:     0x7ffc1a175642 - rustc_hir_typeck[1608ce6b2cf88de6]::used_trait_imports
+  29:     0x7ffc1a28fd64 - rustc_hir_typeck[1608ce6b2cf88de6]::intrinsicck::check_transmutes
+  30:     0x7ffc1a1179a1 - <hashbrown[c271e4e83fe62c5f]::raw::RawTable<((rustc_span[c53c5084b7e1b87e]::def_id::DefId, bool), ())>>::reserve_rehash::<hashbrown[c271e4e83fe62c5f]::map::make_hasher<(rustc_span[c53c5084b7e1b87e]::def_id::DefId, bool), (), rustc_hash[7fdbf53891bc24e2]::FxBuildHasher>::{closure#0}>
+  31:     0x7ffc1a134380 - rustc_hir_typeck[1608ce6b2cf88de6]::typeck_root
+  32:     0x7ffc1af94b7b - rustc_query_impl[6293657ddc2cb6fd]::query_system
+  33:     0x7ffc1ae7c9aa - RINvMs6_NtCsgH1AxAXuWgl_9hashbrown3rawINtB6_8RawTableTNtCs5v2s5QUtsPX_12rustc_hir_id11ItemLocalIdINtNtCs5tl1yFn7Ubu_4core6result6ResultTNtNtCs16xQV3CKNgQ_9rustc_hir3def7DefKindNtNtCsgVSABoCGlo8_10rustc_span6def_id5DefIdENtB2S_15ErrorGuaranteedEEE14reserve_
+  34:     0x7ffc1af94a53 - rustc_query_impl[6293657ddc2cb6fd]::query_system
+  35:     0x7ffc1a2dc973 - <hashbrown[c271e4e83fe62c5f]::raw::RawTable<(&usize, ())>>::reserve_rehash::<hashbrown[c271e4e83fe62c5f]::map::make_hasher<&usize, (), rustc_hash[7fdbf53891bc24e2]::FxBuildHasher>::{closure#0}>
+  36:     0x7ffc1a2f006b - rustc_hir_analysis[b97644210d6784ea]::check_crate
+  37:     0x7ffc19eeddc4 - rustc_interface[2cbe630c1d04a7a4]::passes::analysis
+  38:     0x7ffc199bbcaa - rustc_query_impl[6293657ddc2cb6fd]::self_profile::alloc_self_profile_query_strings
+  39:     0x7ffc198a6a1f - <rustc_privacy[7185ee40066e70db]::DefIdsToImplsCollector as rustc_privacy[7185ee40066e70db]::DefIdVisitor>::visit_def_id
+  40:     0x7ffc199bbc5f - rustc_query_impl[6293657ddc2cb6fd]::self_profile::alloc_self_profile_query_strings
+  41:     0x7ffc1661e77e - std[2a3ab397353f351]::sys::backtrace::__rust_begin_short_backtrace::<std[2a3ab397353f351]::thread::lifecycle::spawn_unchecked<ctrlc[2014cb6b6cb06430]::set_handler_inner<rustc_driver_impl[2f9c40731ec58e6f]::install_ctrlc_handler::{closure#0}>::{closure#0}, !>::{closure#1}::{closure#0}::{closure#0}, ()>
+  42:     0x7ffc166188f5 - RINvNtNtCse32JJ5O6R1_3std3sys9backtrace28___rust_begin_short_backtraceNCNCINvNtCs3QawauLrUZA_15rustc_interface4util26run_in_thread_with_globalsNCINvB1d_31run_in_thread_pool_with_globalsNCINvNtB1f_9interface12run_compileruNCNvCs45qAnYXH1wh_17rustc_driver_im
+  43:     0x7ffc16623c47 - std[2a3ab397353f351]::sys::backtrace::__rust_begin_short_backtrace::<std[2a3ab397353f351]::thread::lifecycle::spawn_unchecked<ctrlc[2014cb6b6cb06430]::set_handler_inner<rustc_driver_impl[2f9c40731ec58e6f]::install_ctrlc_handler::{closure#0}>::{closure#0}, !>::{closure#1}::{closure#0}::{closure#0}, ()>
+  44:     0x7ffc19e97867 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\sys\thread\windows.rs:58
+  45:     0x7ffd0b90dda7 - BaseThreadInitThunk
+  46:     0x7ffd0d4f9c5c - RtlUserThreadStart
+
+error: the compiler unexpectedly panicked. This is a bug
+
+note: we would appreciate a bug report: https://github.com/rust-lang/rust/issues/new?labels=C-bug%2C+I-ICE%2C+T-compiler&template=ice.md
+
+note: rustc 1.100.1 (20ddd0171 2026-11-25) running on x86_64-pc-windows-msvc
+
+query stack during panic:
+#0 [evaluate_obligation] evaluating trait selection obligation `alloc::boxed::Box<laravel::validation::rules::Kind>: core::marker::Send`
+#1 [typeck_root] type-checking `routes::api::routes`
+... and 1 other queries... use `env RUST_BACKTRACE=1` to see the full query stack
+{"$message_type":"diagnostic","message":"aborting due to 2 previous errors","code":null,"level":"error","spans":[],"children":[],"rendered":"\u001b[1m\u001b[91merror\u001b[0m\u001b[1m\u001b[97m: aborting due to 2 previous errors\u001b[0m\n\n"}
+{"$message_type":"diagnostic","message":"For more information about this error, try `rustc --explain E0433`.","code":null,"level":"failure-note","spans":[],"children":[],"rendered":"\u001b[1m\u001b[97mFor more information about this error, try `rustc --explain E0433`.\u001b[0m\n"}
