@@ -1,4 +1,4 @@
-use laravel::auth::Authenticate;
+use laravel::auth::{Authenticate, RequireVerifiedEmail};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
@@ -33,25 +33,34 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate::via::<SanctumTokens>()).group(|route| {
         route.get("/auth/me", auth::me);
         route.post("/auth/logout", auth::logout);
-        route.get("/v1/links", links::index);
-        route.post("/v1/links", links::store);
-        route.delete("/v1/links/{link}", links::destroy);
-        route.get("/v1/transactions", transactions::index);
-        route.post("/v1/transactions", transactions::store);
-        route.get("/v1/transactions/{transaction}", transactions::show);
-        route.put("/v1/transactions/{transaction}", transactions::update_transaction);
-        route.delete("/v1/transactions/{transaction}", transactions::destroy);
-        route.get("/v1/profile", profile::show);
-        route.put("/v1/profile", profile::update);
-        route.get("/v1/settings", settings::api_show);
-        route.put("/v1/settings/profile", settings::api_update_profile);
-        route.put("/v1/settings/password", settings::api_update_password);
-        route.post("/v1/settings/bank/connect", settings::api_connect_bank);
-        route.delete("/v1/settings/bank/disconnect", settings::api_disconnect_bank);
-        route.get("/v1/reports/summary", reports::summary);
-        route.get("/v1/reports/sales-chart", reports::sales_chart);
-        route.get("/v1/reports/transactions", reports::transactions);
-        route.get("/v1/reports/expenses", reports::expenses);
-        route.get("/v1/reports/top-products", reports::top_products);
+        route
+            .post("/auth/verify-email", account_access::verify_email_code_api)
+            .middleware(Throttle::per_minute(5).bucket("api-email-verification-code"));
     });
+
+    route
+        .middleware(Authenticate::via::<SanctumTokens>())
+        .middleware(RequireVerifiedEmail)
+        .group(|route| {
+            route.get("/v1/links", links::index);
+            route.post("/v1/links", links::store);
+            route.delete("/v1/links/{link}", links::destroy);
+            route.get("/v1/transactions", transactions::index);
+            route.post("/v1/transactions", transactions::store);
+            route.get("/v1/transactions/{transaction}", transactions::show);
+            route.put("/v1/transactions/{transaction}", transactions::update_transaction);
+            route.delete("/v1/transactions/{transaction}", transactions::destroy);
+            route.get("/v1/profile", profile::show);
+            route.put("/v1/profile", profile::update);
+            route.get("/v1/settings", settings::api_show);
+            route.put("/v1/settings/profile", settings::api_update_profile);
+            route.put("/v1/settings/password", settings::api_update_password);
+            route.post("/v1/settings/bank/connect", settings::api_connect_bank);
+            route.delete("/v1/settings/bank/disconnect", settings::api_disconnect_bank);
+            route.get("/v1/reports/summary", reports::summary);
+            route.get("/v1/reports/sales-chart", reports::sales_chart);
+            route.get("/v1/reports/transactions", reports::transactions);
+            route.get("/v1/reports/expenses", reports::expenses);
+            route.get("/v1/reports/top-products", reports::top_products);
+        });
 }

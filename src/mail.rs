@@ -5,6 +5,14 @@ use crate::models::{Event, EventRegistration};
 use crate::services::midtrans::format_rupiah;
 
 #[derive(Serialize, Mailable)]
+#[mail(subject = "Kode verifikasi email Petcah", view = "mail.email-verification-code")]
+pub struct EmailVerificationCodeMail {
+    pub name: String,
+    pub code: String,
+    pub expires_minutes: i64,
+}
+
+#[derive(Serialize, Mailable)]
 #[mail(
     subject = "Selesaikan Pembayaran Tiket - {event_title} ({order_id})",
     view = "mail.event-payment-link"

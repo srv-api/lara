@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+<h1>Verifikasi Email Petcah</h1>
+<p>Halo <strong>{{ name }}</strong>,</p>
+<p>Masukkan kode berikut pada halaman verifikasi untuk mengaktifkan akun Anda.</p>
+
+{% call mail.panel() %}
+<div style="font-size:32px;font-weight:800;letter-spacing:10px;text-align:center">{{ code }}</div>
+{% endcall %}
+
+<p>Kode berlaku selama {{ expires_minutes }} menit. Jangan bagikan kode ini kepada siapa pun.</p>
+{% endblock %}

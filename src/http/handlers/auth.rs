@@ -1,4 +1,3 @@
-use laravel::auth::EmailVerification;
 use laravel::auth::{Auth, Authenticated, MustVerifyEmail};
 use laravel::hash::Password;
 use laravel::http::client;
@@ -198,10 +197,7 @@ pub struct PublicUser {
     avatar: Option<String>,
 }
 
-pub async fn register(
-    verification: EmailVerification<User>,
-    Valid(input): Valid<Register>,
-) -> laravel::Result<Json<Value>> {
+pub async fn register(Valid(input): Valid<Register>) -> laravel::Result<Json<Value>> {
     if !is_valid_username(&input.name) {
         invalid!(name => "Username hanya boleh berisi huruf kecil dan angka (3-50 karakter) dan tidak memakai nama tercadang.");
     }
@@ -213,7 +209,7 @@ pub async fn register(
         referral_code: Some(generate_referral_code()),
     })
     .await?;
-    verification.send_link(&user).await?;
+    crate::http::handlers::account_access::send_email_verification_code(&user).await?;
     issue_token(user).await
 }
 
@@ -358,11 +354,7 @@ pub(crate) async fn remove_other_device_sessions(user_id: i64, session: &Session
     Ok(())
 }
 
-pub async fn web_register(
-    auth: Auth<User>,
-    verification: EmailVerification<User>,
-    input: ValidRequest<WebRegister>,
-) -> laravel::Result<Redirect> {
+pub async fn web_register(auth: Auth<User>, input: ValidRequest<WebRegister>) -> laravel::Result<Redirect> {
     let ip = input.request().ip().to_string();
     verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
@@ -379,7 +371,7 @@ pub async fn web_register(
     })
     .await?;
     auth.login(&user).await?;
-    verification.send_link(&user).await?;
+    crate::http::handlers::account_access::send_email_verification_code(&user).await?;
     Ok(Redirect::to("/email/verify"))
 }
 

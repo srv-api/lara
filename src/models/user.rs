@@ -13,6 +13,10 @@ pub struct User {
     #[column("Creator")]
     pub creator: Option<String>,
     pub email_verified_at: Option<Timestamp>,
+    pub email_verification_code_hash: Option<String>,
+    pub email_verification_code_expires_at: Option<Timestamp>,
+    #[default]
+    pub email_verification_code_attempts: i32,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
