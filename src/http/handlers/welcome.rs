@@ -7,6 +7,7 @@ use crate::models::{Event, EventCategory, EventZone};
 #[derive(Serialize)]
 pub struct LandingEventCard {
     pub id: i64,
+    pub public_code: String,
     pub slug: String,
     pub title: String,
     pub description: Option<String>,
@@ -89,6 +90,7 @@ async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> larav
 
         cards.push(LandingEventCard {
             id: ev.id,
+            public_code: ev.public_code,
             slug: ev.slug,
             title: ev.title,
             description: ev.description,
@@ -155,8 +157,8 @@ pub async fn sitemap_events() -> laravel::Result<Response> {
     let mut urls = String::new();
     for ev in events {
         urls.push_str(&format!(
-            "<url><loc>{base_url}/events/{}</loc><lastmod>{}</lastmod></url>",
-            ev.slug, ev.updated_at
+            "<url><loc>{base_url}/events/{}/{}</loc><lastmod>{}</lastmod></url>",
+            ev.public_code, ev.slug, ev.updated_at
         ));
     }
     let xml = format!(

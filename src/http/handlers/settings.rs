@@ -41,6 +41,17 @@ pub struct ThemeForm {
 
 #[laravel::input]
 #[validate(authenticated)]
+pub struct SocialLinksForm {
+    #[validate(max_length(50))]
+    pub instagram: Option<String>,
+    #[validate(max_length(50))]
+    pub tiktok: Option<String>,
+    #[validate(max_length(2048))]
+    pub website: Option<String>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
 pub struct BankForm {
     #[validate(required, max_length(100))]
     pub bank_name: String,
@@ -58,6 +69,13 @@ pub struct ChangePasswordForm {
     #[validate(required, password, confirmed)]
     pub password: Password,
     pub password_confirmation: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct CloseAccountForm {
+    #[validate(required)]
+    pub current_password: Password,
 }
 
 #[laravel::input]
@@ -242,6 +260,35 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render("Settings/Index", props! { user, payment_accounts }))
 }
 
+pub async fn request_account_closure(
+    Authenticated(mut user): Authenticated<User>,
+    Valid(form): Valid<CloseAccountForm>,
+) -> laravel::Result<Redirect> {
+    if !hash::check(&form.current_password, &user.password).await {
+        invalid!(current_password => "Kata sandi saat ini tidak sesuai.");
+    }
+    if user.account_deletion_at.is_none() {
+        let account_deletion_at = Some(laravel::now().plus(30.days()));
+        update!(user { account_deletion_at }).await?;
+    }
+    inertia::flash(
+        "status",
+        "Penutupan akun dijadwalkan 30 hari dari sekarang. Anda masih dapat membatalkannya dari Pengaturan.",
+    )?;
+    Ok(Redirect::to("/settings"))
+}
+
+pub async fn cancel_account_closure(Authenticated(mut user): Authenticated<User>) -> laravel::Result<Redirect> {
+    if user.account_deletion_at.is_some() {
+        update!(user {
+            account_deletion_at: None::<laravel::time::Timestamp>
+        })
+        .await?;
+    }
+    inertia::flash("status", "Permintaan penutupan akun berhasil dibatalkan.")?;
+    Ok(Redirect::to("/settings"))
+}
+
 pub async fn change_password(auth: Auth<User>, Valid(form): Valid<ChangePasswordForm>) -> laravel::Result<Redirect> {
     auth.update_password(&form.password).await?;
     inertia::flash("status", "Kata sandi berhasil diperbarui.")?;
@@ -311,6 +358,84 @@ pub async fn update_theme(
     .await?;
     inertia::flash("status", "Tampilan profil berhasil disimpan.")?;
     Ok(Redirect::back())
+}
+
+pub async fn update_social_links(
+    Authenticated(mut user): Authenticated<User>,
+    Valid(form): Valid<SocialLinksForm>,
+) -> laravel::Result<Redirect> {
+    let instagram = normalize_social_handle(form.instagram);
+    if instagram
+        .as_ref()
+        .is_some_and(|handle| !valid_social_handle(handle, 30))
+    {
+        invalid!(instagram => "Masukkan username Instagram yang valid tanpa URL.");
+    }
+    let tiktok = normalize_social_handle(form.tiktok);
+    if tiktok.as_ref().is_some_and(|handle| !valid_social_handle(handle, 30)) {
+        invalid!(tiktok => "Masukkan username TikTok yang valid tanpa URL.");
+    }
+    let website_was_provided = form.website.as_ref().is_some_and(|value| !value.trim().is_empty());
+    let website = normalize_website_url(form.website);
+    if website_was_provided && website.is_none() {
+        invalid!(website => "Masukkan alamat website yang valid, misalnya https://contoh.com.");
+    }
+
+    update!(user {
+        instagram,
+        tiktok,
+        website
+    })
+    .await?;
+    inertia::flash("status", "Tautan sosial berhasil diperbarui.")?;
+    Ok(Redirect::back())
+}
+
+fn normalize_social_handle(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().strip_prefix('@').unwrap_or(value.trim()).to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn valid_social_handle(value: &str, max_length: usize) -> bool {
+    !value.is_empty()
+        && value.len() <= max_length
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_'))
+}
+
+fn normalize_website_url(value: Option<String>) -> Option<String> {
+    let value = value?.trim().to_owned();
+    if value.is_empty() {
+        return None;
+    }
+    let url = if let Some((scheme, remainder)) = value.split_once("://") {
+        if scheme.eq_ignore_ascii_case("https") {
+            format!("https://{remainder}")
+        } else if scheme.eq_ignore_ascii_case("http") {
+            format!("http://{remainder}")
+        } else {
+            return None;
+        }
+    } else if value.contains(':') {
+        return None;
+    } else {
+        format!("https://{value}")
+    };
+    let (_, authority_and_path) = url.split_once("://")?;
+    let authority = authority_and_path.split(['/', '?', '#']).next()?;
+    let host = authority.split(':').next()?;
+    if authority.is_empty()
+        || authority.contains('@')
+        || host.is_empty()
+        || !host
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-'))
+    {
+        return None;
+    }
+    Some(url)
 }
 
 pub async fn connect_bank(

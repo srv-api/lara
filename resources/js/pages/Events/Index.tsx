@@ -4,6 +4,7 @@ import { formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type EventItem = {
     id: number;
+    public_code: string;
     title: string;
     slug: string;
     tagline?: string;
@@ -143,7 +144,7 @@ export default function Index({
                             return (
                                 <Link
                                     key={ev.id}
-                                    href={`/events/${ev.slug}`}
+                                    href={`/events/${ev.public_code}/${ev.slug}`}
                                     className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300"
                                 >
                                     <div className="relative h-48 w-full overflow-hidden bg-slate-100">

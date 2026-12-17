@@ -22,13 +22,15 @@ export default function Payments({ accounts }: { accounts: Account[] }) {
     }
 
     return (
-        <section className="max-w-2xl border border-white/10 bg-[#101215] p-6">
-            <div className="flex items-center justify-between">
-                <h2 className="font-semibold">Rekening bank</h2>
-                {bank && <span className="font-mono text-[10px] text-[#85D7D0]">Tersimpan</span>}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <h2 className="text-base font-bold text-slate-900">Rekening pencairan</h2>
+                    <p className="mt-1 text-xs text-slate-500">Informasi rekening untuk pencairan dana.</p>
+                </div>
+                {bank && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Tersimpan</span>}
             </div>
-            <p className="mt-2 text-xs text-[#9498A0]">Informasi rekening untuk pencairan dana.</p>
-            <form onSubmit={saveBank}>
+            <form onSubmit={saveBank} className="mt-2">
                 {(
                     [
                         ['bank_name', 'Nama bank'],
@@ -36,7 +38,7 @@ export default function Payments({ accounts }: { accounts: Account[] }) {
                         ['bank_account_name', 'Nama pemilik rekening'],
                     ] as const
                 ).map(([key, label]) => (
-                    <label key={key} className="mt-4 block text-xs">
+                    <label key={key} className="mt-4 block text-xs font-semibold text-slate-700">
                         {label}
                         <input
                             required
@@ -44,14 +46,15 @@ export default function Payments({ accounts }: { accounts: Account[] }) {
                             autoComplete="off"
                             value={form.data[key]}
                             onChange={(event) => form.setData(key, event.target.value)}
-                            className="mt-2 block w-full border border-white/15 bg-[#0B0C0E] px-3 py-3 text-sm"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#C20E2F] focus:ring-2 focus:ring-rose-100"
                         />
+                        {form.errors[key] && <span className="mt-1 block text-xs font-medium text-rose-600">{form.errors[key]}</span>}
                     </label>
                 ))}
-                <div className="mt-4 flex gap-3">
+                <div className="mt-5 flex flex-wrap gap-2">
                     <button
                         disabled={form.processing}
-                        className="bg-[#85D7D0] px-4 py-2.5 font-mono text-xs font-semibold text-[#0B0C0E] disabled:opacity-50"
+                        className="rounded-xl bg-[#C20E2F] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#a00b26] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {form.processing ? 'Menyimpan…' : bank ? 'Perbarui rekening' : 'Simpan rekening'}
                     </button>
@@ -59,7 +62,7 @@ export default function Payments({ accounts }: { accounts: Account[] }) {
                         <button
                             type="button"
                             onClick={() => router.delete('/settings/bank')}
-                            className="border border-red-400/30 px-4 py-2.5 font-mono text-xs text-red-300"
+                            className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50"
                         >
                             Hapus
                         </button>

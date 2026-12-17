@@ -1,6 +1,16 @@
 @import 'tailwindcss';
 @import './landing-source.css';
 
+::selection {
+    background: #b3d4fc;
+    color: #0f172a;
+}
+
+::-moz-selection {
+    background: #b3d4fc;
+    color: #0f172a;
+}
+
 @layer base {
     html {
         scroll-behavior: smooth;

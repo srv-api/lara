@@ -40,9 +40,6 @@ const RESERVED_USERNAMES: &[&str] = &[
     "login",
     "logout",
     "midtrans",
-    "obs",
-    "overlay",
-    "overlays",
     "password",
     "pricing",
     "privacy",
@@ -57,7 +54,6 @@ const RESERVED_USERNAMES: &[&str] = &[
     "support",
     "templates",
     "terms",
-    "tip",
     "transactions",
     "up",
     "verify",
@@ -174,6 +170,69 @@ pub struct UsernameQuery {
     pub name: String,
 }
 
+#[laravel::query]
+pub struct EmailQuery {
+    #[default]
+    pub email: String,
+}
+
+fn is_valid_email(email: &str) -> bool {
+    if email.len() > 255 || email.contains(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    if local.is_empty()
+        || domain.is_empty()
+        || domain.contains('@')
+        || local.starts_with('.')
+        || local.ends_with('.')
+        || local.contains("..")
+        || domain.starts_with('.')
+        || domain.ends_with('.')
+        || domain.contains("..")
+    {
+        return false;
+    }
+    let Some((_, tld)) = domain.rsplit_once('.') else {
+        return false;
+    };
+    tld.len() >= 2
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+}
+
+async fn email_domain_has_mx(email: &str) -> laravel::Result<bool> {
+    let Some((_, domain)) = email.rsplit_once('@') else {
+        return Ok(false);
+    };
+    let response = client::get("https://dns.google/resolve")
+        .query([("name", domain), ("type", "MX")])
+        .timeout(5.seconds())
+        .await?;
+    if !response.successful() {
+        return Err(laravel::abort(503));
+    }
+    let answer = response.json::<Value>()?;
+    let status = answer["Status"].as_i64().ok_or_else(|| laravel::abort(503))?;
+    if status != 0 && status != 3 {
+        return Err(laravel::abort(503));
+    }
+    let has_mx = status == 0
+        && answer["Answer"].as_array().is_some_and(|records| {
+            records.iter().any(|record| {
+                record["type"].as_i64() == Some(15)
+                    && record["data"]
+                        .as_str()
+                        .and_then(|data| data.split_whitespace().nth(1))
+                        .is_some_and(|exchange| exchange != ".")
+            })
+        });
+    Ok(has_mx)
+}
+
 #[laravel::input]
 #[validate(anyone)]
 pub struct WebRegister {
@@ -201,6 +260,12 @@ pub async fn register(Valid(input): Valid<Register>) -> laravel::Result<Json<Val
     if !is_valid_username(&input.name) {
         invalid!(name => "Username hanya boleh berisi huruf kecil dan angka (3-50 karakter) dan tidak memakai nama tercadang.");
     }
+    if !is_valid_email(&input.email) {
+        invalid!(email => "Format email tidak valid.");
+    }
+    if !email_domain_has_mx(&input.email).await? {
+        invalid!(email => "Domain email tidak memiliki DNS MX record.");
+    }
     let user = create!(User {
         name: input.name,
         email: input.email,
@@ -218,7 +283,7 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Res
     verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
     let limit = Limit::per_minute(5);
-    let key = format!("api_login:{}|{}", input.email, ip);
+    let key = format!("login:{}|{}", input.email, ip);
     rate_limit::check(&key, limit).await??;
 
     let Some(user) = auth.validate(&input.email, &input.password).await? else {
@@ -306,12 +371,36 @@ pub async fn check_username(Query(query): Query<UsernameQuery>) -> laravel::Resu
     ))
 }
 
+pub async fn check_email(Query(query): Query<EmailQuery>) -> laravel::Result<Json<Value>> {
+    let email = query.email.trim().to_ascii_lowercase();
+    let format_valid = is_valid_email(&email);
+    let dns_valid = if format_valid {
+        email_domain_has_mx(&email).await?
+    } else {
+        false
+    };
+    let valid = format_valid && dns_valid;
+    let available = if valid {
+        User::first_where(User::email.eq(email.clone())).await?.is_none()
+    } else {
+        false
+    };
+    Ok(Json(json!({
+        "success": true,
+        "email": email,
+        "available": available,
+        "valid": valid,
+        "format_valid": format_valid,
+        "dns_valid": dns_valid,
+    })))
+}
+
 pub async fn web_login(auth: Auth<User>, session: Session, input: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let ip = input.request().ip().to_string();
     verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
     let limit = Limit::per_minute(5);
-    let key = format!("web_login:{}|{}", input.email, ip);
+    let key = format!("login:{}|{}", input.email, ip);
     rate_limit::check(&key, limit).await??;
 
     if let Err(error) = auth.attempt(&input.email, &input.password).await {
@@ -355,12 +444,17 @@ pub(crate) async fn remove_other_device_sessions(user_id: i64, session: &Session
 }
 
 pub async fn web_register(auth: Auth<User>, input: ValidRequest<WebRegister>) -> laravel::Result<Redirect> {
-    let ip = input.request().ip().to_string();
-    verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
-
     if !is_valid_username(&input.name) {
         invalid!(name => "Username hanya boleh berisi huruf kecil dan angka (3-50 karakter) dan bukan kata tercadang.");
     }
+    if !is_valid_email(&input.email) {
+        invalid!(email => "Format email tidak valid.");
+    }
+    if !email_domain_has_mx(&input.email).await? {
+        invalid!(email => "Domain email tidak memiliki DNS MX record.");
+    }
+    let ip = input.request().ip().to_string();
+    verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
     let user = create!(User {
         name: input.name.clone(),

@@ -41,6 +41,7 @@ async fn sitemap_events_returns_xml_with_published_events(app: Application) -> l
     let price: Decimal = "0.00".parse().unwrap();
     create!(Event {
         user_id: user.id,
+        public_code: "31684",
         title: "Workshop Laravel Rust",
         slug: "workshop-laravel-rust",
         tagline: "Belajar web backend",

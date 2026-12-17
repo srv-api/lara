@@ -14,6 +14,9 @@ struct CreatorProfile {
     custom_bg_color: Option<String>,
     custom_btn_color: Option<String>,
     custom_btn_text_color: Option<String>,
+    instagram: Option<String>,
+    tiktok: Option<String>,
+    website: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -96,6 +99,9 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Response> {
         custom_bg_color: user.custom_bg_color,
         custom_btn_color: user.custom_btn_color,
         custom_btn_text_color: user.custom_btn_text_color,
+        instagram: user.instagram,
+        tiktok: user.tiktok,
+        website: user.website,
     };
 
     Ok(inertia::render("CreatorProfile", props! { profile, links, products }).into_response())

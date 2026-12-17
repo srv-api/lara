@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use laravel::auth::Authenticated;
 use laravel::db;
@@ -10,7 +10,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::models::{Event, EventRegistration, EventWithdrawal, Link, Product, Tip, Transaction, User, UserKyc};
+use crate::models::{Event, EventRegistration, EventWithdrawal, Link, Product, Transaction, User, UserKyc};
 use crate::services::xlsx::{CellValue, Worksheet, build_workbook};
 
 #[derive(Serialize)]
@@ -23,6 +23,8 @@ struct DashboardRecentReg {
     zone_name: Option<String>,
     quantity: i32,
     total_amount: f64,
+    event_total_revenue: f64,
+    event_total_tickets: i64,
     ticket_code: String,
     created_at: String,
 }
@@ -103,7 +105,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let links_count = Link::query().filter(Link::user_id.eq(user.id)).count().await?;
     let products_count = Product::query().filter(Product::user_id.eq(user.id)).count().await?;
 
-    let mut supporters: HashSet<String> = HashSet::new();
+    let mut attendees: HashSet<String> = HashSet::new();
     let mut all_regs: Vec<DashboardRecentReg> = Vec::new();
     let mut total_event_revenue: f64 = 0.0;
     let mut confirmed_tickets_count: i64 = 0;
@@ -114,11 +116,19 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
+        let event_total_revenue: f64 = regs
+            .iter()
+            .map(|registration| dec_to_f64(&registration.total_amount))
+            .sum();
+        let event_total_tickets: i64 = regs
+            .iter()
+            .map(|registration| i64::from(registration.quantity.max(1)))
+            .sum();
         for r in regs {
             let amt = dec_to_f64(&r.total_amount);
             total_event_revenue += amt;
             confirmed_tickets_count += i64::from(r.quantity.max(1));
-            supporters.insert(r.email.to_ascii_lowercase());
+            attendees.insert(r.email.to_ascii_lowercase());
             all_regs.push(DashboardRecentReg {
                 id: r.id,
                 event_title: ev.title.clone(),
@@ -128,13 +138,22 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 zone_name: r.zone_name,
                 quantity: r.quantity,
                 total_amount: amt,
+                event_total_revenue,
+                event_total_tickets,
                 ticket_code: r.ticket_code,
                 created_at: r.created_at.to_string(),
             });
         }
     }
     all_regs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-    all_regs.truncate(8);
+    let mut recent_count_by_event: HashMap<String, usize> = HashMap::new();
+    all_regs.retain(|registration| {
+        let count = recent_count_by_event
+            .entry(registration.event_slug.clone())
+            .or_default();
+        *count += 1;
+        *count <= 8
+    });
 
     let total_pendapatan = total_event_revenue;
 
@@ -142,10 +161,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         "Dashboard/Index",
         props! {
             stats => json!({
-                "total_dukungan": confirmed_tickets_count,
+                "total_tickets": confirmed_tickets_count,
                 "total_event_revenue": total_event_revenue,
                 "total_pendapatan": total_pendapatan,
-                "jumlah_pendukung": supporters.len(),
+                "unique_attendees": attendees.len(),
                 "confirmed_tickets_count": confirmed_tickets_count,
                 "events_count": events.len(),
                 "links_count": links_count,
@@ -166,15 +185,6 @@ pub async fn export(
     };
     let cutoff = range_cutoff_prefix(&range);
 
-    let tips: Vec<Tip> = Tip::query()
-        .filter(Tip::user_id.eq(user.id))
-        .order_by(Tip::created_at.desc())
-        .get()
-        .await?
-        .into_iter()
-        .filter(|t| ts_in_range(&t.created_at.to_string(), cutoff.as_deref()))
-        .collect();
-
     let events = Event::query()
         .filter(Event::user_id.eq(user.id))
         .order_by(Event::starts_at.desc())
@@ -192,37 +202,6 @@ pub async fn export(
         .order_by(Transaction::transaction_date.desc())
         .get()
         .await?;
-
-    let mut settled_tip_sum = 0_i64;
-    let mut settled_tip_count = 0_i64;
-    let mut tip_rows = vec![vec![
-        CellValue::from("Tanggal"),
-        CellValue::from("Order ID"),
-        CellValue::from("Nama Pendukung"),
-        CellValue::from("Email"),
-        CellValue::from("Nominal (IDR)"),
-        CellValue::from("Metode"),
-        CellValue::from("Pesan"),
-        CellValue::from("Media Share"),
-        CellValue::from("Status"),
-    ]];
-    for tip in &tips {
-        if tip.status == "settlement" {
-            settled_tip_sum += i64::from(tip.amount);
-            settled_tip_count += 1;
-        }
-        tip_rows.push(vec![
-            CellValue::from(tip.created_at.to_string()),
-            CellValue::from(tip.order_id.clone()),
-            CellValue::from(tip.donor_name.clone()),
-            CellValue::from(tip.donor_email.clone().unwrap_or_default()),
-            CellValue::from(i64::from(tip.amount)),
-            CellValue::from(tip.payment_type.clone()),
-            CellValue::from(tip.message.clone().unwrap_or_default()),
-            CellValue::from(tip.media_url.clone().unwrap_or_default()),
-            CellValue::from(tip.status.clone()),
-        ]);
-    }
 
     let mut event_rows = vec![vec![
         CellValue::from("Judul Event"),
@@ -355,15 +334,6 @@ pub async fn export(
         ],
         vec![CellValue::from("Periode Filter"), CellValue::from(range.clone())],
         vec![
-            CellValue::from("Total Pendapatan Gabungan (IDR)"),
-            CellValue::from(settled_tip_sum as f64 + confirmed_event_revenue),
-        ],
-        vec![
-            CellValue::from("Pendapatan Tip (IDR)"),
-            CellValue::from(settled_tip_sum),
-        ],
-        vec![CellValue::from("Jumlah Tip Sukses"), CellValue::from(settled_tip_count)],
-        vec![
             CellValue::from("Pendapatan Event (IDR)"),
             CellValue::from(confirmed_event_revenue),
         ],
@@ -381,7 +351,6 @@ pub async fn export(
 
     let xlsx_bytes = build_workbook(&[
         Worksheet::new("Ringkasan", summary_rows),
-        Worksheet::new("Riwayat Tip", tip_rows),
         Worksheet::new("Performa Event", event_rows),
         Worksheet::new("Pendaftar Event", reg_rows),
         Worksheet::new("Shortlink & Ledger", link_ledger_rows),
@@ -553,13 +522,6 @@ pub async fn request_withdrawal(
             .await?;
 
         let mut total_earned: i64 = 0;
-        let settled_tips = Tip::query()
-            .filter(Tip::user_id.eq(user.id) & Tip::status.eq("settlement"))
-            .get()
-            .await?;
-        for tip in settled_tips {
-            total_earned = total_earned.saturating_add(i64::from(tip.amount));
-        }
 
         for ev in &user_events {
             let regs = EventRegistration::query()

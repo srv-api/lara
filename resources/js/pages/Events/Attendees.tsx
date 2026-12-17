@@ -3,23 +3,54 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardNav from '../DashboardNav';
 import { formatDateTime, formatIDR } from '../../lib/petcah';
 
+type AttendeeDetail = {
+    ktp_number?: string | null;
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    gender?: string | null;
+    jersey_size?: string | null;
+};
+
 type Registration = {
     id: number;
     name: string;
     email: string;
     phone?: string | null;
+    ktp_number?: string | null;
+    gender?: string | null;
     zone_name?: string | null;
     quantity: number;
     seat_numbers?: string | null;
     bib_numbers?: string | null;
     jersey_size?: string | null;
+    attendees_json?: string | null;
     total_amount: string | number;
     ticket_code: string;
     ticket_codes?: string | null;
+    checked_in_tickets?: string | null;
     payment_status: string;
     status: string;
     checked_in_at?: string | null;
     created_at: string;
+};
+
+type ExpandedRow = {
+    key: string;
+    registrationId: number;
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    ktp_number?: string | null;
+    gender?: string | null;
+    zone_name?: string | null;
+    seat?: string | null;
+    bib?: string | null;
+    jersey_size?: string | null;
+    ticket_code: string;
+    status: string;
+    payment_status: string;
+    checked_in_at?: string | null;
 };
 
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
@@ -62,11 +93,71 @@ export default function Attendees({
         }
     }
 
-    const match = registrations.find((row) =>
-        parseTicketCodes(row.ticket_codes, row.ticket_code).some(
-            (code) => code.toLowerCase() === lookup.trim().toLowerCase(),
-        ),
-    );
+    function parseJsonArray(raw: string | null | undefined): string[] {
+        if (!raw) return [];
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function parseExtraAttendees(raw: string | null | undefined): AttendeeDetail[] {
+        if (!raw) return [];
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) ? (parsed as AttendeeDetail[]) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function parseCheckedMap(raw: string | null | undefined): Record<string, string> {
+        if (!raw) return {};
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+                ? (parsed as Record<string, string>)
+                : {};
+        } catch {
+            return {};
+        }
+    }
+
+    const expandedRows: ExpandedRow[] = registrations.flatMap((r) => {
+        const codes = parseTicketCodes(r.ticket_codes, r.ticket_code);
+        const seats = parseJsonArray(r.seat_numbers);
+        const bibs = parseJsonArray(r.bib_numbers);
+        const extra = parseExtraAttendees(r.attendees_json);
+        const checkedMap = parseCheckedMap(r.checked_in_tickets);
+        const count = Math.max(codes.length, extra.length + 1, 1);
+        const rows: ExpandedRow[] = [];
+        for (let i = 0; i < count; i += 1) {
+            const code = codes[i] ?? r.ticket_code;
+            const attendee = i === 0 ? null : extra[i - 1];
+            rows.push({
+                key: `${r.id}-${i}-${code}`,
+                registrationId: r.id,
+                name: i === 0 ? r.name : attendee?.name || `${r.name} (Tiket #${i + 1})`,
+                email: i === 0 ? r.email : attendee?.email ?? r.email,
+                phone: i === 0 ? r.phone : attendee?.phone ?? null,
+                ktp_number: i === 0 ? r.ktp_number : attendee?.ktp_number ?? null,
+                gender: i === 0 ? r.gender : attendee?.gender ?? null,
+                zone_name: r.zone_name,
+                seat: seats[i] ?? (seats.length === 1 ? seats[0] : null),
+                bib: bibs[i] ?? (bibs.length === 1 ? bibs[0] : null),
+                jersey_size: i === 0 ? r.jersey_size : attendee?.jersey_size ?? null,
+                ticket_code: code,
+                status: r.status,
+                payment_status: r.payment_status,
+                checked_in_at: checkedMap[code] ?? r.checked_in_at ?? null,
+            });
+        }
+        return rows;
+    });
+
+    const match = expandedRows.find((row) => row.ticket_code.toLowerCase() === lookup.trim().toLowerCase());
     const acceptScan = useCallback((value: string) => {
         setLookup(value.trim());
         setScanEnabled(false);
@@ -139,36 +230,38 @@ export default function Attendees({
                             Manajemen peserta, validasi check-in, dan ekspor CSV.
                         </p>
                     </div>
-                    {can_export && (
-                        <a
-                            href={`/events/${event.slug}/attendees?export=csv`}
-                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
-                        >
-                            Export Peserta (.csv)
-                        </a>
-                    )}
-                    {can_export && has_bib && (
-                        <a
-                            href={`/events/${event.slug}/attendees?export=bib`}
-                            className="rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-sky-700"
-                        >
-                            Export Nomor BIB (.csv)
-                        </a>
-                    )}
-                    <Link
-                        href={`/events/${event.slug}/check-in`}
-                        className="rounded-xl bg-[#C20E2F] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-800"
-                    >
-                        Buka Mesin Check-in
-                    </Link>
-                    {can_view_financials && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {can_export && (
+                            <a
+                                href={`/events/${event.slug}/attendees?export=csv`}
+                                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+                            >
+                                Export Peserta (.csv)
+                            </a>
+                        )}
+                        {can_export && has_bib && (
+                            <a
+                                href={`/events/${event.slug}/attendees?export=bib`}
+                                className="rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-sky-700"
+                            >
+                                Export Nomor BIB (.csv)
+                            </a>
+                        )}
                         <Link
-                            href={`/events/${event.slug}/promos`}
-                            className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-[#C20E2F] hover:bg-rose-50"
+                            href={`/events/${event.slug}/check-in`}
+                            className="rounded-xl bg-[#C20E2F] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-800"
                         >
-                            Kode Promo
+                            Buka Mesin Check-in
                         </Link>
-                    )}
+                        {can_view_financials && (
+                            <Link
+                                href={`/events/${event.slug}/promos`}
+                                className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-[#C20E2F] hover:bg-rose-50"
+                            >
+                                Kode Promo
+                            </Link>
+                        )}
+                    </div>
                 </div>
 
                 <section className="mt-6 grid gap-4 sm:grid-cols-4">
@@ -202,7 +295,7 @@ export default function Attendees({
                         <button type="button" onClick={() => { setScanMessage(''); setScanEnabled((value) => !value); }} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold">{scanEnabled ? 'Tutup kamera' : 'Scan barcode'}</button>
                     </div>
                     {scanEnabled && <div className="mt-3 grid gap-3 sm:grid-cols-[280px_1fr]"><video ref={video} muted playsInline className="aspect-video w-full rounded-xl bg-slate-900 object-cover" /><p className="self-center text-sm text-slate-600">{scanMessage || 'Izinkan akses kamera, lalu arahkan barcode tiket ke kamera.'}</p></div>}
-                    {lookup.trim() && (match ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-semibold">{match.name}</p><p className="font-mono text-xs text-slate-500">{match.ticket_code} · {match.status}</p>{parseBibs(match.bib_numbers) && <p className="mt-1 text-xs font-bold text-sky-700">BIB: {parseBibs(match.bib_numbers)}</p>}</div>{match.checked_in_at ? <span className="text-sm font-semibold text-emerald-700">Sudah check-in · {formatDateTime(match.checked_in_at)}</span> : <button type="button" onClick={() => router.post(`/events/${event.slug}/attendees/${match.id}/check-in`)} className="rounded-lg bg-[#C20E2F] px-4 py-2 text-sm font-bold text-white">Konfirmasi check-in</button>}</div> : <p className="mt-3 text-sm text-amber-700">Kode tiket tidak ditemukan pada daftar peserta ini.</p>)}
+                    {lookup.trim() && (match ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-semibold">{match.name}</p><p className="font-mono text-xs text-slate-500">{match.ticket_code} · {match.status}</p>{match.bib && <p className="mt-1 text-xs font-bold text-sky-700">BIB: {match.bib}</p>}</div>{match.checked_in_at ? <span className="text-sm font-semibold text-emerald-700">Sudah check-in · {formatDateTime(match.checked_in_at)}</span> : <button type="button" onClick={() => router.post(`/events/${event.slug}/attendees/${match.registrationId}/check-in?ticket_code=${encodeURIComponent(match.ticket_code)}`)} className="rounded-lg bg-[#C20E2F] px-4 py-2 text-sm font-bold text-white">Konfirmasi check-in</button>}</div> : <p className="mt-3 text-sm text-amber-700">Kode tiket tidak ditemukan pada daftar peserta ini.</p>)}
                 </section>
 
                 <div className="mt-6 flex gap-2">
@@ -229,53 +322,48 @@ export default function Attendees({
                                     <th className="px-5 py-3">Peserta</th>
                                     <th className="px-5 py-3">Zona & Kursi</th>
                                     <th className="px-5 py-3">Kode Tiket</th>
-                                    {can_view_financials && <th className="px-5 py-3">Total</th>}
                                     <th className="px-5 py-3">Status</th>
                                     <th className="px-5 py-3">Check-in</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {registrations.length === 0 ? (
+                                {expandedRows.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={can_view_financials ? 6 : 5}
+                                            colSpan={5}
                                             className="px-5 py-8 text-center text-slate-500"
                                         >
                                             Belum ada peserta terdaftar.
                                         </td>
                                     </tr>
                                 ) : (
-                                    registrations.map((r) => (
-                                        <tr key={r.id}>
+                                    expandedRows.map((r) => (
+                                        <tr key={r.key}>
                                             <td className="px-5 py-3">
                                                 <p className="font-bold text-slate-900">{r.name}</p>
                                                 {can_view_contacts && (
                                                     <p className="text-xs text-slate-500">
-                                                        {r.email}
-                                                        {r.phone ? ` · ${r.phone}` : ''}
+                                                        {[r.email, r.phone, r.ktp_number ? `NIK: ${r.ktp_number}` : null, r.gender]
+                                                            .filter(Boolean)
+                                                            .join(' · ')}
                                                     </p>
                                                 )}
                                             </td>
                                             <td className="px-5 py-3 text-xs">
                                                 <p className="font-semibold">
-                                                    {r.zone_name || 'Reguler'} ({r.quantity}x)
+                                                    {r.zone_name || 'Reguler'}
                                                 </p>
-                                                <p className="text-slate-500">Kursi: {parseSeats(r.seat_numbers)}</p>
-                                                {parseBibs(r.bib_numbers) && (
+                                                <p className="text-slate-500">Kursi: {r.seat || 'Bebas'}</p>
+                                                {r.bib && (
                                                     <p className="mt-1 font-bold text-sky-700">
-                                                        BIB: {parseBibs(r.bib_numbers)}
+                                                        BIB: {r.bib}
                                                     </p>
                                                 )}
                                                 {r.jersey_size && <p className="mt-1 font-semibold text-slate-700">Jersey: {r.jersey_size}</p>}
                                             </td>
                                             <td className="px-5 py-3 font-mono text-xs font-bold">
-                                                {parseTicketCodes(r.ticket_codes, r.ticket_code).join(', ')}
+                                                {r.ticket_code}
                                             </td>
-                                            {can_view_financials && (
-                                                <td className="px-5 py-3 font-bold text-[#C20E2F]">
-                                                    {formatIDR(r.total_amount)}
-                                                </td>
-                                            )}
                                             <td className="px-5 py-3 text-xs">
                                                 <span
                                                     className={`rounded-full px-2.5 py-0.5 font-bold ${r.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}
@@ -291,7 +379,11 @@ export default function Attendees({
                                                 ) : (
                                                     <button
                                                         type="button"
-                                                        onClick={() => router.post(`/events/${event.slug}/attendees/${r.id}/check-in`)}
+                                                        onClick={() =>
+                                                            router.post(
+                                                                `/events/${event.slug}/attendees/${r.registrationId}/check-in?ticket_code=${encodeURIComponent(r.ticket_code)}`,
+                                                            )
+                                                        }
                                                         className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300"
                                                     >
                                                         Tandai Check-in

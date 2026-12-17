@@ -16,6 +16,7 @@
 .env
 .env.production
 /.cargo/config.local.toml
+/storage/app/backups/
 
 target-bio-check/
 target/

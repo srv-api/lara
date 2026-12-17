@@ -17,7 +17,6 @@ body{-webkit-font-smoothing:antialiased}
 [class*="border-white/10"],[class*="border-white/15"],[class*="border-white/20"],[class*="border-white/[0.08]"]{border-color:#e2e8f0!important}
 [class*="focus:border-[#85D7D0]"]:focus,[class*="focus-within:border-[#85D7D0]"]:focus-within{border-color:#ff0020!important}
 [class*="hover:border-[#85D7D0]"]:hover{border-color:rgba(255,0,32,.45)!important}
-[class*="selection:bg-[#85D7D0]"]::selection{background:rgba(255,0,32,.18)!important}
 main[class*="min-h-screen"] input:not([type="checkbox"]):not([type="radio"]),main[class*="min-h-screen"] select,main[class*="min-h-screen"] textarea{background-color:#fff!important;color:#0f172a!important;border-color:#cbd5e1}
 main[class*="min-h-screen"] input::placeholder,main[class*="min-h-screen"] textarea::placeholder{color:#94a3b8!important}
 main[class*="min-h-screen"] button,main[class*="min-h-screen"] a{transition:color .15s ease,border-color .15s ease,background-color .15s ease}

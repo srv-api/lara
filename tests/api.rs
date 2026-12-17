@@ -45,6 +45,7 @@ async fn midtrans_webhook_confirms_paid_event_idempotently(app: Application) -> 
     let total: Decimal = "300000.00".parse().unwrap();
     let event = create!(Event {
         user_id: creator.id,
+        public_code: "58142",
         title: "Konser Uji",
         slug: "konser-uji",
         tagline: "Konser musik",

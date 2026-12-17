@@ -29,6 +29,7 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
     .await?;
     let event = create!(Event {
         user_id: owner.id,
+        public_code: "74215",
         title: "Konferensi Komunitas",
         slug: "konferensi-komunitas",
         tagline: "Acara komunitas",

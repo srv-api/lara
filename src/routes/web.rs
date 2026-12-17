@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_access, auth, community, creator_profiles, dashboard, event_access, event_payments, event_promos, events,
-    kyc, links, obs_overlay, pages, products, settings, tips, transactions, welcome,
+    help, kyc, links, pages, products, settings, transactions, welcome,
 };
 use crate::http::middleware::AuthUrlSignature;
 
@@ -16,14 +16,17 @@ pub fn routes(route: &mut Router) {
     route.get("/login", auth::show_login);
     route
         .post("/login", auth::web_login)
-        .middleware(Throttle::per_minute(5).bucket("web-login"));
+        .middleware(Throttle::per_minute(5).bucket("login"));
     route.get("/register", auth::show_register);
     route
         .post("/register", auth::web_register)
-        .middleware(Throttle::per_hour(10).bucket("web-register"));
+        .middleware(Throttle::per_hour(5).bucket("register"));
     route
         .get("/register/check-username", auth::check_username)
         .middleware(Throttle::per_minute(30).bucket("username-check"));
+    route
+        .get("/register/check-email", auth::check_email)
+        .middleware(Throttle::per_minute(10).bucket("email-check"));
     route.get("/forgot-password", account_access::show_forgot_password);
     route
         .post("/forgot-password", account_access::send_reset_link)
@@ -46,16 +49,6 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/{provider}/redirect", account_access::social_redirect);
     route.get("/auth/{provider}/callback", account_access::social_callback);
     route.post("/logout", auth::web_logout);
-    route.get("/tip/{slug}", tips::show);
-    route
-        .post("/tip/{slug}/charge", tips::charge)
-        .middleware(Throttle::per_minute(5).bucket("tip-charge"));
-    route
-        .get("/tip/status/{order_id}", tips::status)
-        .middleware(Throttle::per_minute(30).bucket("tip-status"));
-    route
-        .get("/tip/media/{order_id}", tips::media)
-        .middleware(Throttle::per_minute(60).bucket("tip-media"));
     route.get("/logo.png", async || laravel::http::File::new("public/logo.png"));
     route.get("/favicon.png", async || laravel::http::File::new("public/favicon.png"));
     route.get("/favicon.ico", async || laravel::http::File::new("public/favicon.png"));
@@ -68,8 +61,11 @@ pub fn routes(route: &mut Router) {
     route.get("/refund-policy", pages::refund);
     route.get("/blog", pages::blog);
     route.get("/blog/{slug}", pages::blog_show);
-    route.get("/overlays", pages::overlays);
     route.get("/docs", pages::docs);
+    route.get("/bantuan", pages::help);
+    route
+        .post("/bantuan", help::send)
+        .middleware(Throttle::per_hour(5).bucket("help-form"));
     route
         .get("/dashboard", dashboard::index)
         .middleware((Authenticate, RequireVerifiedEmail, AuthUrlSignature));
@@ -103,12 +99,6 @@ pub fn routes(route: &mut Router) {
         RequireVerifiedEmail,
         AuthUrlSignature,
     ));
-    route
-        .get("/obs-overlay", obs_overlay::index)
-        .middleware((Authenticate, RequireVerifiedEmail, AuthUrlSignature));
-    route.get("/overlay/{token}", obs_overlay::show);
-    route.get("/overlay/{token}/data", obs_overlay::data);
-    route.post("/overlay/{token}/mark-shown/{id}", obs_overlay::mark_shown);
     route.get("/shop", async || Redirect::to("/links/create"));
     route
         .get("/links/create", links::index_page)
@@ -127,6 +117,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/events/{slug}/register", events::store_registration)
         .middleware(Throttle::per_minute(10).bucket("event-register"));
+    route
+        .post("/events/{slug}/check-promo", events::check_promo)
+        .middleware(Throttle::per_minute(20).bucket("event-check-promo"));
     route.get("/events/verify", events::verify_page);
     route
         .post("/events/verify", events::verify_event)
@@ -134,6 +127,7 @@ pub fn routes(route: &mut Router) {
     route
         .get("/events/create", events::create_page)
         .middleware((Authenticate, RequireVerifiedEmail, AuthUrlSignature));
+    route.get("/events/fees", events::fees_page);
     route.get("/events/my-events", events::my_events).middleware((
         Authenticate,
         RequireVerifiedEmail,
@@ -180,16 +174,16 @@ pub fn routes(route: &mut Router) {
             route.post("/dashboard/transactions", transactions::store_web);
             route.delete("/dashboard/transactions/{transaction}", transactions::destroy_web);
             route.put("/settings/profile", settings::update_profile);
+            route.put("/settings/social-links", settings::update_social_links);
             route.put("/settings/password", settings::change_password);
+            route.post("/settings/account/closure", settings::request_account_closure);
+            route.post("/settings/account/closure/cancel", settings::cancel_account_closure);
             route.put("/settings/theme", settings::update_theme);
             route.post("/settings/bank", settings::connect_bank);
             route.delete("/settings/bank", settings::disconnect_bank);
             route.post("/kyc", kyc::store);
             route.post("/kyc/{id}/approve", kyc::approve);
             route.post("/kyc/{id}/reject", kyc::reject);
-            route.put("/obs-overlay", obs_overlay::update_settings);
-            route.post("/obs-overlay/regenerate-token", obs_overlay::regenerate);
-            route.post("/obs-overlay/test-alert", obs_overlay::test_alert);
             route.post("/shop", products::store);
             route.delete("/shop/{product}", products::destroy);
             route.put("/shop/{product}/toggle", products::toggle);
@@ -213,7 +207,6 @@ pub fn routes(route: &mut Router) {
             route.post("/events/upload-banner", events::upload_banner);
             route.put("/events/{slug}", events::update_event);
             route.put("/events/{slug}/toggle-status", events::toggle_status);
-            route.delete("/events/{slug}", events::destroy_event);
             route.post("/events/{slug}/attendees/{id}/check-in", events::check_in);
             route.post("/events/{slug}/promos", event_promos::store);
         });
@@ -236,6 +229,7 @@ pub fn routes(route: &mut Router) {
     route
         .post("/events/{slug}/payment/{order_id}/resend", event_payments::resend)
         .middleware(Throttle::per_minute(3).bucket("event-payment-resend"));
+    route.get("/events/{code}/{slug}", events::show_by_code);
     route.get("/events/{slug}", events::show);
     route
         .post("/events/{slug}/registrations", events::store_registration)

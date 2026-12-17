@@ -24,9 +24,10 @@ pub async fn blog_show(Params(slug): Params<String>) -> laravel::Result<Page> {
     }
     Ok(inertia::render("Blog/Show", props! { slug }))
 }
-pub async fn overlays() -> Page {
-    inertia::render("Public/Content", props! { page => "overlays" })
-}
 pub async fn docs() -> Page {
     inertia::render("Public/Content", props! { page => "docs" })
+}
+
+pub async fn help() -> Page {
+    inertia::render("Public/Help", props! {})
 }

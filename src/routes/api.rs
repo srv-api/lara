@@ -4,30 +4,30 @@ use laravel::prelude::*;
 
 use crate::http::{
     guards::SanctumTokens,
-    handlers::{account_access, auth, google_auth, links, profile, reports, settings, tips, transactions},
+    handlers::{account_access, auth, event_payments, google_auth, links, profile, reports, settings, transactions},
 };
 
 pub fn routes(route: &mut Router) {
     route
         .post("/auth/register", auth::register)
-        .middleware(Throttle::per_hour(10).bucket("api-register"));
+        .middleware(Throttle::per_hour(5).bucket("register"));
     route
         .post("/auth/login", auth::login)
-        .middleware(Throttle::per_minute(5).bucket("api-login"));
+        .middleware(Throttle::per_minute(5).bucket("login"));
     route
         .post("/auth/google", google_auth::login)
         .middleware(Throttle::per_minute(10).bucket("api-google-login"));
     route
         .post("/auth/forgot-password", account_access::send_reset_link_api)
-        .middleware(Throttle::per_minute(5).bucket("api-password-reset-request"));
+        .middleware(Throttle::per_minute(5).bucket("password-reset-request"));
     route
         .post("/auth/reset-password", account_access::reset_password_api)
-        .middleware(Throttle::per_minute(5).bucket("api-password-reset"));
+        .middleware(Throttle::per_minute(5).bucket("password-reset"));
     route
         .post("/auth/resend-verification", account_access::resend_verification_api)
         .middleware(Throttle::per_minute(3).bucket("api-email-verification"));
     route
-        .post("/midtrans/webhook", tips::webhook)
+        .post("/midtrans/webhook", event_payments::webhook)
         .middleware(Throttle::per_minute(120).bucket("midtrans-webhook"));
 
     route.middleware(Authenticate::via::<SanctumTokens>()).group(|route| {

@@ -154,46 +154,6 @@ pub struct CommunityCommentVote {
 }
 
 #[model]
-pub struct ObsOverlay {
-    pub id: i64,
-    pub user_id: i64,
-    pub token: String,
-    #[default]
-    pub theme: String,
-    #[default]
-    pub layout: String,
-    #[default]
-    pub accent_color: String,
-    #[default]
-    pub position: String,
-    pub status_badge: Option<String>,
-    pub headline: Option<String>,
-    pub subtext: Option<String>,
-    pub ticker_text: Option<String>,
-    #[column("show_Creator")]
-    #[default]
-    pub show_creator: bool,
-    #[default]
-    pub show_links: bool,
-    #[default]
-    pub show_qr: bool,
-    #[default]
-    pub show_ticker: bool,
-    #[default]
-    pub show_goal: bool,
-    pub goal_title: Option<String>,
-    #[default]
-    pub goal_current: i32,
-    #[default]
-    pub goal_target: i32,
-    #[default]
-    pub media_share_enabled: bool,
-    pub media_share_types: Option<Value>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-}
-
-#[model]
 pub struct Tip {
     pub id: i64,
     pub user_id: i64,
@@ -229,6 +189,7 @@ pub struct Tip {
 pub struct Event {
     pub id: i64,
     pub user_id: i64,
+    pub public_code: String,
     pub title: String,
     pub slug: String,
     pub tagline: String,
@@ -364,6 +325,10 @@ pub struct EventRegistration {
     pub unit_price: Decimal,
     #[default]
     pub total_amount: Decimal,
+    #[default]
+    pub service_fee: Decimal,
+    #[default]
+    pub payable_amount: Decimal,
     pub seat_numbers: Option<String>,
     pub bib_numbers: Option<String>,
     pub name: String,

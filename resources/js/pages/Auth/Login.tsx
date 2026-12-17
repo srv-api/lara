@@ -8,8 +8,10 @@ export default function Login() {
     const form = useForm({ email: '', password: '', remember: false });
     const [showPassword, setShowPassword] = useState(false);
     const [languageOpen, setLanguageOpen] = useState(false);
+    const canSubmit = form.data.email.trim().length > 0 && form.data.password.length >= 8;
     function submit(event: FormEvent) {
         event.preventDefault();
+        if (!canSubmit) return;
         form.post('/login');
     }
     return (
@@ -68,6 +70,7 @@ export default function Login() {
                                 type={showPassword ? 'text' : 'password'}
                                 placeholder="Masukkan kata sandi Anda"
                                 autoComplete="current-password"
+                                minLength={8}
                                 required
                                 value={form.data.password}
                                 onChange={(event) => form.setData('password', event.target.value)}
@@ -116,7 +119,7 @@ export default function Login() {
                         </label>
                         <Link href="/forgot-password">Lupa kata sandi?</Link>
                     </div>
-                    <button className="auth-submit" type="submit" disabled={form.processing}>
+                    <button className="auth-submit" type="submit" disabled={form.processing || !canSubmit}>
                         {form.processing ? 'Memeriksa…' : 'MASUK'}
                     </button>
                 </form>

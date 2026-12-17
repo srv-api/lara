@@ -7,6 +7,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -50,10 +51,21 @@ pub async fn show_forgot_password() -> Page {
     inertia::render("Auth/ForgotPassword", ())
 }
 
+async fn throttle_password_reset_email(email: &str) -> laravel::Result<()> {
+    let normalized_email = email.trim().to_ascii_lowercase();
+    let digest = hex::encode(Sha256::digest(normalized_email.as_bytes()));
+    let key = format!("password_reset_email:{digest}");
+    let limit = Limit::per_minute(1);
+    rate_limit::check(&key, limit).await??;
+    rate_limit::hit(&key, limit).await?;
+    Ok(())
+}
+
 pub async fn send_reset_link(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
 ) -> laravel::Result<Redirect> {
+    throttle_password_reset_email(&form.email).await?;
     passwords.send_reset_link(&form.email).await?;
     Ok(Redirect::back().with("status", "Jika email terdaftar, tautan reset sudah dikirim."))
 }
@@ -81,6 +93,7 @@ pub async fn send_reset_link_api(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
 ) -> laravel::Result<Json<Value>> {
+    throttle_password_reset_email(&form.email).await?;
     passwords.send_reset_link(&form.email).await?;
     Ok(Json(
         json!({ "success": true, "message": "Jika email terdaftar, tautan reset akan dikirim." }),

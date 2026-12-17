@@ -206,6 +206,7 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
     let price: Decimal = "50000.00".parse().unwrap();
     let event = create!(Event {
         user_id: creator.id,
+        public_code: "82936",
         title: "Seminar Rust",
         slug: "seminar-rust",
         tagline: "Praktik backend",

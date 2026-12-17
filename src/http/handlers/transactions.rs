@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
@@ -10,8 +10,7 @@ use serde_json::json;
 
 use crate::http::handlers::dashboard::{range_cutoff_prefix, ts_in_range};
 use crate::models::{
-    Event, EventRegistration, EventWithdrawal, EventZone, Link, ObsOverlay, PaymentAccount, Product, Tip, Transaction,
-    User, UserKyc,
+    Event, EventRegistration, EventWithdrawal, EventZone, Link, PaymentAccount, Product, Transaction, User, UserKyc,
 };
 
 #[laravel::query]
@@ -41,9 +40,7 @@ pub struct LedgerInput {
 #[derive(Serialize, Default)]
 struct DailyPoint {
     date: String,
-    tip_revenue: f64,
     event_revenue: f64,
-    tip_count: i64,
     ticket_count: i64,
 }
 
@@ -61,16 +58,6 @@ pub async fn dashboard(
     };
     let cutoff = range_cutoff_prefix(&range);
 
-    let all_tips = Tip::query()
-        .filter(Tip::user_id.eq(user.id) & Tip::status.eq("settlement"))
-        .order_by(Tip::created_at.desc())
-        .get()
-        .await?;
-    let tips: Vec<Tip> = all_tips
-        .into_iter()
-        .filter(|t| ts_in_range(&t.created_at.to_string(), cutoff.as_deref()))
-        .collect();
-
     let events = Event::query()
         .filter(Event::user_id.eq(user.id))
         .order_by(Event::starts_at.desc())
@@ -83,82 +70,32 @@ pub async fn dashboard(
         .get()
         .await?;
     let products = Product::query().filter(Product::user_id.eq(user.id)).get().await?;
-    let ledger = Transaction::query()
+    let all_ledger = Transaction::query()
         .filter(Transaction::user_id.eq(user.id))
         .order_by(Transaction::transaction_date.desc())
         .get()
         .await?;
+    let ledger: Vec<Transaction> = all_ledger
+        .into_iter()
+        .filter(|tr| ts_in_range(&tr.transaction_date.to_string(), cutoff.as_deref()))
+        .collect();
     let withdrawals = EventWithdrawal::query()
         .filter(EventWithdrawal::user_id.eq(user.id))
         .order_by(EventWithdrawal::created_at.desc())
         .get()
         .await?;
     let kyc = UserKyc::query().filter(UserKyc::user_id.eq(user.id)).first().await?;
-    let overlay = ObsOverlay::query()
-        .filter(ObsOverlay::user_id.eq(user.id))
-        .first()
-        .await?;
     let payout_accounts = PaymentAccount::query()
         .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq("bank"))
         .get()
         .await?;
 
-    let mut tip_revenue = 0.0_f64;
-    let mut media_with_count = 0_i64;
-    let mut media_with_amount = 0.0_f64;
-    let mut media_regular_count = 0_i64;
-    let mut media_regular_amount = 0.0_f64;
     let mut payment_map: HashMap<String, (i64, f64)> = HashMap::new();
-    let mut supporter_map: HashMap<String, (String, String, i64, f64)> = HashMap::new();
-    let mut supporters_set: HashSet<String> = HashSet::new();
+    let mut buyer_map: HashMap<String, (String, String, i64, f64)> = HashMap::new();
     let mut daily_map: BTreeMap<String, DailyPoint> = BTreeMap::new();
 
-    for t in &tips {
-        let amt = f64::from(t.amount);
-        tip_revenue += amt;
-        let pm = if t.payment_type.trim().is_empty() {
-            "Checkout".to_owned()
-        } else {
-            t.payment_type.clone()
-        };
-        let pm_entry = payment_map.entry(pm).or_insert((0, 0.0));
-        pm_entry.0 += 1;
-        pm_entry.1 += amt;
-
-        if t.media_url.as_ref().is_some_and(|u| !u.trim().is_empty()) {
-            media_with_count += 1;
-            media_with_amount += amt;
-        } else {
-            media_regular_count += 1;
-            media_regular_amount += amt;
-        }
-
-        let sup_key = t
-            .donor_email
-            .as_deref()
-            .filter(|e| !e.trim().is_empty())
-            .map(str::to_ascii_lowercase)
-            .unwrap_or_else(|| t.donor_name.to_ascii_lowercase());
-        supporters_set.insert(sup_key.clone());
-        let sup_entry = supporter_map.entry(sup_key).or_insert((
-            t.donor_name.clone(),
-            t.donor_email.clone().unwrap_or_default(),
-            0,
-            0.0,
-        ));
-        sup_entry.2 += 1;
-        sup_entry.3 += amt;
-
-        let ymd: String = t.created_at.to_string().chars().take(10).collect();
-        let day = daily_map.entry(ymd.clone()).or_insert_with(|| DailyPoint {
-            date: ymd,
-            ..Default::default()
-        });
-        day.tip_revenue += amt;
-        day.tip_count += 1;
-    }
-
     let mut event_revenue = 0.0_f64;
+    let mut lifetime_event_revenue = 0.0_f64;
     let mut confirmed_tickets = 0_i64;
     let mut category_map: HashMap<String, (i64, i64, f64)> = HashMap::new();
     let mut zone_utilization = Vec::new();
@@ -181,10 +118,11 @@ pub async fn dashboard(
         let mut ev_tickets = 0_i64;
 
         for r in &regs {
+            let amt = dec_to_f64(&r.total_amount);
+            lifetime_event_revenue += amt;
             if !ts_in_range(&r.created_at.to_string(), cutoff.as_deref()) {
                 continue;
             }
-            let amt = dec_to_f64(&r.total_amount);
             let qty = i64::from(r.quantity.max(1));
             ev_rev += amt;
             ev_tickets += qty;
@@ -201,8 +139,7 @@ pub async fn dashboard(
             pm_entry.1 += amt;
 
             let sup_key = r.email.to_ascii_lowercase();
-            supporters_set.insert(sup_key.clone());
-            let sup_entry = supporter_map
+            let sup_entry = buyer_map
                 .entry(sup_key)
                 .or_insert((r.name.clone(), r.email.clone(), 0, 0.0));
             sup_entry.2 += 1;
@@ -222,6 +159,7 @@ pub async fn dashboard(
                 "event_slug": ev.slug,
                 "name": r.name,
                 "email": r.email,
+                "gender": r.gender,
                 "zone_name": r.zone_name,
                 "quantity": r.quantity,
                 "seat_numbers": r.seat_numbers,
@@ -298,7 +236,7 @@ pub async fn dashboard(
 
     let total_clicks: i64 = links.iter().map(|l| i64::from(l.clicks)).sum();
     let published_events = events.iter().filter(|e| e.status == "published").count();
-    let combined_revenue = tip_revenue + event_revenue + ledger_income;
+    let combined_revenue = event_revenue + ledger_income;
 
     let mut paid_withdrawn = 0.0_f64;
     let mut pending_withdrawal = 0.0_f64;
@@ -310,21 +248,22 @@ pub async fn dashboard(
             pending_withdrawal += amt;
         }
     }
-    let withdrawable_balance = (event_revenue + tip_revenue - paid_withdrawn - pending_withdrawal).max(0.0);
+    let withdrawable_balance = (lifetime_event_revenue - paid_withdrawn - pending_withdrawal).max(0.0);
 
-    let mut top_supporters: Vec<_> = supporter_map
+    let unique_attendees = buyer_map.len();
+    let mut top_buyers: Vec<_> = buyer_map
         .into_values()
         .map(|(name, email, count, total_amount)| {
             json!({ "name": name, "email": email, "count": count, "total_amount": total_amount })
         })
         .collect();
-    top_supporters.sort_by(|a, b| {
+    top_buyers.sort_by(|a, b| {
         b["total_amount"]
             .as_f64()
             .unwrap_or_default()
             .total_cmp(&a["total_amount"].as_f64().unwrap_or_default())
     });
-    top_supporters.truncate(8);
+    top_buyers.truncate(8);
 
     let mut category_breakdown: Vec<_> = category_map
         .into_iter()
@@ -345,23 +284,6 @@ pub async fn dashboard(
         .collect();
 
     let revenue_trend: Vec<DailyPoint> = daily_map.into_values().collect();
-    let recent_tips: Vec<_> = tips
-        .iter()
-        .take(10)
-        .map(|t| {
-            json!({
-                "id": t.id,
-                "donor_name": t.donor_name,
-                "donor_email": t.donor_email,
-                "amount": t.amount,
-                "message": t.message,
-                "payment_method": t.payment_type,
-                "media_share_url": t.media_url,
-                "created_at": t.created_at.to_string(),
-            })
-        })
-        .collect();
-
     let top_links: Vec<_> = links
         .iter()
         .take(6)
@@ -376,25 +298,16 @@ pub async fn dashboard(
         })
         .collect();
 
-    let avg_tip = if tips.is_empty() {
-        0.0
-    } else {
-        tip_revenue / (tips.len() as f64)
-    };
-
     Ok(inertia::render(
         "Dashboard/Advanced",
         props! {
             range,
             summary => json!({
                 "combined_revenue": combined_revenue,
-                "tip_revenue": tip_revenue,
                 "event_revenue": event_revenue,
                 "ledger_income": ledger_income,
                 "ledger_expense": ledger_expense,
-                "total_donations": tips.len(),
-                "unique_supporters": supporters_set.len(),
-                "avg_tip": avg_tip.round(),
+                "unique_attendees": unique_attendees,
                 "confirmed_tickets": confirmed_tickets,
                 "total_events": events.len(),
                 "published_events": published_events,
@@ -406,27 +319,18 @@ pub async fn dashboard(
             }),
             revenue_trend,
             revenue_sources => json!([
-                { "name": "Live Stream Tips", "amount": tip_revenue },
                 { "name": "Event Tickets", "amount": event_revenue },
                 { "name": "Manual Ledger", "amount": ledger_income },
             ]),
             category_breakdown,
             payment_breakdown,
-            media_share_breakdown => json!({
-                "with_media_count": media_with_count,
-                "with_media_amount": media_with_amount,
-                "regular_count": media_regular_count,
-                "regular_amount": media_regular_amount,
-            }),
-            top_supporters,
+            top_buyers,
             zone_utilization,
             event_performance,
             top_links,
-            recent_tips,
             recent_registrations,
             withdrawals,
             kyc_status => kyc.map(|k| k.status).unwrap_or_else(|| "unverified".to_owned()),
-            has_overlay => overlay.is_some(),
             has_payout_account => !payout_accounts.is_empty(),
         },
     ))

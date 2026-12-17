@@ -67,15 +67,14 @@ export function getLandingCopy(locale: string) {
     if (locale === 'en') {
         return {
             navClaim: 'Start Claim',
-            navOverlay: 'Stream Overlay',
             navEvent: 'Event',
             signIn: 'Sign In',
             getStarted: 'Get Started',
             dashboard: 'Dashboard',
             heroBadge: 'Creator Monetization & Event Platform',
-            heroTitle: 'One Creator Link, Stream Alerts & Instant E-Tickets.',
+            heroTitle: 'One Creator Link & Instant E-Tickets.',
             heroSubtitle:
-                'Build your petcah.com/username page, display live QRIS tipping overlays in OBS Studio, and sell zoned event tickets.',
+                'Build your petcah.com/username page and sell zoned event tickets.',
             claimPlaceholder: 'username',
             claimBtn: 'Claim Username',
             eventsKicker: 'Event Tickets',
@@ -87,24 +86,23 @@ export function getLandingCopy(locale: string) {
             freeLabel: 'Free',
             fromLabel: 'Starts from',
             featuresKicker: 'Core Capabilities',
-            featuresTitle: 'Built for Creator, live streams, and event tickets',
+            featuresTitle: 'Built for creators and event organizers',
             featuresSub:
-                'Turn audience traffic into link clicks, live stream tips, and confirmed event registrations from one unified dashboard.',
+                'Turn audience traffic into link clicks and confirmed event registrations from one unified dashboard.',
             hostEvent: 'Host an Event',
             seeAllEvents: 'Explore All Events',
         };
     }
     return {
         navClaim: 'Start Claim',
-        navOverlay: 'Stream Overlay',
         navEvent: 'Event',
         signIn: 'Masuk',
         getStarted: 'Mulai Gratis',
         dashboard: 'Dashboard',
-        heroBadge: 'Platform Kreator, Live Stream & E-Ticket',
-        heroTitle: 'Satu Link Kreator, Alert Live Stream & Tiket Event.',
+        heroBadge: 'Platform Kreator & E-Ticket',
+        heroTitle: 'Satu Link Kreator & Tiket Event.',
         heroSubtitle:
-            'Buat halaman petcah.com/username, tampilkan overlay tip QRIS real-time di OBS Studio, dan jual tiket event dengan zona kursi.',
+            'Buat halaman petcah.com/username dan jual tiket event dengan zona kursi.',
         claimPlaceholder: 'username',
         claimBtn: 'Klaim Username',
         eventsKicker: 'Event Tickets',
@@ -116,9 +114,9 @@ export function getLandingCopy(locale: string) {
         freeLabel: 'Gratis',
         fromLabel: 'Mulai dari',
         featuresKicker: 'Core Capabilities',
-        featuresTitle: 'Built for Creator, live streams, and event tickets',
+        featuresTitle: 'Built for creators and event organizers',
         featuresSub:
-            'Ubah trafik audiens menjadi klik tautan, tip siaran langsung, dan registrasi tiket event terkonfirmasi dari satu dashboard terpadu.',
+            'Ubah trafik audiens menjadi klik tautan dan registrasi tiket event terkonfirmasi dari satu dashboard terpadu.',
         hostEvent: 'Buat Event Sendiri',
         seeAllEvents: 'Lihat Semua Event',
     };

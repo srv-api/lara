@@ -35,6 +35,10 @@ pub struct User {
     pub custom_btn_text_color: Option<String>,
     #[default]
     pub button_shape: String,
+    pub account_deletion_at: Option<Timestamp>,
+    pub instagram: Option<String>,
+    pub tiktok: Option<String>,
+    pub website: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

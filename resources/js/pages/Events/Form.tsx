@@ -464,6 +464,9 @@ export default function Form({
                             Lengkapi kategori, batasan usia, zona duduk (sitter), harga tiket, dan jadwal sesuai standar
                             event profesional.
                         </p>
+                        <Link href="/events/fees" className="mt-2 inline-flex text-sm font-semibold text-[#C20E2F] hover:underline">
+                            Pelajari biaya layanan dan simulasi pendapatan →
+                        </Link>
                     </div>
                 </div>
 

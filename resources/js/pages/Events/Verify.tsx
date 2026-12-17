@@ -10,6 +10,7 @@ type VerifyResponse = {
     event?: {
         title: string;
         slug: string;
+        public_code: string;
         category: string;
         starts_at: string;
         city?: string | null;
@@ -88,9 +89,11 @@ export default function Verify({ app_url }: { app_url: string }) {
                         Verifikasi Halaman Event
                     </h1>
                     <p className="mt-2 text-sm leading-6 text-slate-600">
-                        Pastikan halaman event yang Anda buka resmi terdaftar di{' '}
-                        <span className="font-semibold text-slate-800">{app_url}</span> dan diselenggarakan oleh
-                        organizer terverifikasi KYC.
+                        Pastikan tautan event berasal dari domain resmi Petcah{' '}
+                        <a href={app_url} className="font-semibold text-[#C20E2F] underline" target="_blank" rel="noreferrer">
+                            {app_url}
+                        </a>{' '}
+                        dan diselenggarakan oleh organizer terverifikasi KYC.
                     </p>
 
                     <form onSubmit={handleVerify} className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -99,7 +102,7 @@ export default function Verify({ app_url }: { app_url: string }) {
                             required
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Tempel link halaman event atau slug (cth: petcah-fest)"
+                            placeholder="Tempel tautan lengkap event (cth: petcah.id/events/12345/petcah-fest)"
                             className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#C20E2F] focus:ring-2 focus:ring-rose-100"
                         />
                         <button
@@ -155,6 +158,10 @@ export default function Verify({ app_url }: { app_url: string }) {
                                     <h2 className="text-lg font-extrabold text-slate-900">{result.event.title}</h2>
                                     <div className="grid gap-1.5 text-xs text-slate-700 sm:grid-cols-2">
                                         <p>
+                                            <span className="font-semibold">Kode Event:</span>{' '}
+                                            <span className="font-mono">{result.event.public_code}</span>
+                                        </p>
+                                        <p>
                                             <span className="font-semibold">Penyelenggara:</span>{' '}
                                             {result.event.organizer_name || 'Organizer'}
                                         </p>
@@ -173,7 +180,7 @@ export default function Verify({ app_url }: { app_url: string }) {
                                     </div>
                                     <div className="pt-2">
                                         <Link
-                                            href={`/events/${result.event.slug}`}
+                                            href={result.event.official_url.replace(app_url, '')}
                                             className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
                                         >
                                             Buka Halaman Event Resmi

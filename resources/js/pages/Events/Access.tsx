@@ -28,7 +28,7 @@ export default function Access({
     team,
     pending,
 }: {
-    event: { slug: string; title: string };
+    event: { public_code: string; slug: string; title: string };
     team: TeamMember[];
     pending: Invitation[];
 }) {
@@ -63,7 +63,7 @@ export default function Access({
                         </p>
                     </div>
                     <Link
-                        href={`/events/${event.slug}`}
+                        href={`/events/${event.public_code}/${event.slug}`}
                         className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
                     >
                         Lihat Event

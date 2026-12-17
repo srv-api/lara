@@ -10,6 +10,9 @@ type Profile = {
     custom_bg_color: string | null;
     custom_btn_color: string | null;
     custom_btn_text_color: string | null;
+    instagram: string | null;
+    tiktok: string | null;
+    website: string | null;
 };
 
 type CreatorLink = {
@@ -56,6 +59,11 @@ export default function CreatorProfile({ profile, links, products }: { profile: 
     const hasTabs = hasLinks && hasProducts;
     const [activeTab, setActiveTab] = useState<'links' | 'shop'>('links');
     const buttonStyle = { borderRadius: radius, backgroundColor: button, color: buttonText };
+    const socialLinks = [
+        profile.instagram && { label: 'Instagram', href: `https://www.instagram.com/${encodeURIComponent(profile.instagram)}/`, icon: '◎' },
+        profile.tiktok && { label: 'TikTok', href: `https://www.tiktok.com/@${encodeURIComponent(profile.tiktok)}`, icon: '♪' },
+        profile.website && { label: 'Website', href: profile.website, icon: '↗' },
+    ].filter((item): item is { label: string; href: string; icon: string } => Boolean(item));
 
     return (
         <main className="min-h-screen px-5 py-12" style={{ backgroundColor: background, color: theme.foreground }}>
@@ -66,10 +74,22 @@ export default function CreatorProfile({ profile, links, products }: { profile: 
                 </div>
                 <h1 className="mt-4 text-center text-[22px] font-bold tracking-tight">{profile.name}</h1>
                 {profile.creator && <p className="mt-2 max-w-sm text-center text-sm leading-6" style={{ color: theme.foreground, opacity: 0.85 }}>{profile.creator}</p>}
-                <a href={`/tip/${profile.name}`} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5" style={buttonStyle}>
-                    ☼ Dukung kreator
-                </a>
-
+                {socialLinks.length > 0 && (
+                    <nav aria-label="Media sosial kreator" className="mt-4 flex flex-wrap justify-center gap-2">
+                        {socialLinks.map((link) => (
+                            <a
+                                key={link.label}
+                                href={link.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 border px-3 py-2 text-xs font-semibold transition hover:-translate-y-0.5"
+                                style={{ ...buttonStyle, borderColor: `${button}22` }}
+                            >
+                                <span aria-hidden="true">{link.icon}</span>{link.label}
+                            </a>
+                        ))}
+                    </nav>
+                )}
                 {hasTabs && (
                     <div role="tablist" aria-label="Konten kreator" className="mt-8 flex w-full gap-2 rounded-full border p-1" style={{ borderColor: `${button}22` }}>
                         {(['links', 'shop'] as const).map((tab) => (

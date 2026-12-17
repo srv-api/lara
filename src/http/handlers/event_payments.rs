@@ -7,8 +7,38 @@ use crate::mail::EventPaymentLinkMail;
 use crate::models::{Event, EventRegistration};
 use crate::services::midtrans::{
     client_key, confirm_paid_registration, fail_pending_registration, fetch_transaction_status, is_failed_payload,
-    is_settlement_payload, snap_js_url,
+    is_settlement_payload, snap_js_url, verify_webhook_signature,
 };
+
+pub async fn webhook(Json(payload): Json<Value>) -> laravel::Result<Json<Value>> {
+    let order_id = payload["order_id"].as_str().unwrap_or_default().to_owned();
+    let status_code = payload["status_code"].as_str().unwrap_or_default().to_owned();
+    let gross_amount = payload["gross_amount"].as_str().unwrap_or_default().to_owned();
+    let signature = payload["signature_key"].as_str().unwrap_or_default();
+
+    if !verify_webhook_signature(&order_id, &status_code, &gross_amount, signature) {
+        return Err(laravel::abort(403));
+    }
+
+    if let Some(registration) = EventRegistration::query()
+        .filter(EventRegistration::order_id.eq(order_id))
+        .first()
+        .await?
+    {
+        let expected_amount = registration
+            .payable_amount
+            .to_string()
+            .parse::<f64>()
+            .unwrap_or_default();
+        if is_settlement_payload(&payload, expected_amount) {
+            let _ = confirm_paid_registration(registration.id, Some(payload)).await?;
+        } else if let Some(failed) = is_failed_payload(&payload) {
+            let _ = fail_pending_registration(registration.id, failed, payload).await?;
+        }
+    }
+
+    Ok(Json(json!({ "status": "ok" })))
+}
 
 pub async fn show(Params((slug, order_id)): Params<(String, String)>, request: Request) -> laravel::Result<Page> {
     laravel::abort_unless(request.has_valid_signature(), 403)?;
@@ -58,7 +88,11 @@ pub async fn status(
 
     if registration.payment_status == "pending" {
         if let Some(payload) = fetch_transaction_status(&order_id).await? {
-            let expected_amount = registration.total_amount.to_string().parse::<f64>().unwrap_or_default();
+            let expected_amount = registration
+                .payable_amount
+                .to_string()
+                .parse::<f64>()
+                .unwrap_or_default();
             if is_settlement_payload(&payload, expected_amount) {
                 registration = confirm_paid_registration(registration.id, Some(payload)).await?;
             } else if let Some(failed) = is_failed_payload(&payload) {
@@ -87,7 +121,9 @@ pub async fn status(
         "zone_name": registration.zone_name,
         "quantity": registration.quantity,
         "total_amount": registration.total_amount.to_string(),
-        "redirect_url": format!("/events/{}", event.slug),
+        "service_fee": registration.service_fee.to_string(),
+        "payable_amount": registration.payable_amount.to_string(),
+        "redirect_url": format!("/events/{}/{}", event.public_code, event.slug),
     })))
 }
 
@@ -133,7 +169,7 @@ pub async fn resend(
         "status",
         "Tautan pembayaran telah dikirim ulang ke email Anda. Silakan periksa inbox atau folder spam.",
     )?;
-    Ok(Redirect::to(format!("/events/{}", event.slug)))
+    Ok(Redirect::to(format!("/events/{}/{}", event.public_code, event.slug)))
 }
 
 pub async fn download_qr(

@@ -13,7 +13,7 @@ use serde_json::json;
 
 use crate::http::handlers::{event_access, event_payments};
 use crate::mail::EventPaymentLinkMail;
-use crate::models::{Event, EventCategory, EventPolicy, EventRegistration, EventZone, User, UserKyc};
+use crate::models::{Event, EventCategory, EventPromoCode, EventRegistration, EventZone, User, UserKyc};
 use crate::services::midtrans::{
     confirm_paid_registration, create_snap_transaction, fail_pending_registration, format_rupiah,
 };
@@ -190,6 +190,8 @@ pub struct RegistrationForm {
     #[validate(min_value(1), max_value(20))]
     pub quantity: Option<i32>,
     pub agree_age: Option<bool>,
+    #[validate(max_length(64))]
+    pub promo_code: Option<String>,
     #[validate(max_length(20000))]
     pub attendees_json: Option<String>,
     #[validate(max_length(500))]
@@ -214,6 +216,7 @@ pub struct EventSearchQuery {
 
 #[derive(Serialize)]
 pub struct EventSearchSuggestion {
+    public_code: String,
     slug: String,
     title: String,
     category: String,
@@ -284,6 +287,16 @@ fn parse_zones(raw: Option<&str>) -> Vec<ZoneInput> {
 fn normalize_nik(raw: Option<&str>) -> Option<String> {
     raw.map(|value| value.chars().filter(|c| c.is_ascii_digit()).collect::<String>())
         .filter(|digits| !digits.is_empty())
+}
+
+fn compute_promo_total(subtotal: f64, discount_type: &str, discount_value: &Decimal) -> f64 {
+    let val = discount_value.to_string().parse::<f64>().unwrap_or_default().max(0.0);
+    let discount = match discount_type {
+        "percent" => subtotal * (val.min(100.0) / 100.0),
+        "fixed" => val,
+        _ => 0.0,
+    };
+    (subtotal - discount).max(0.0)
 }
 
 fn sanitize_decimal_str(val: f64) -> String {
@@ -521,6 +534,22 @@ fn slugify(title: &str) -> String {
         "event".to_owned()
     } else {
         trimmed
+    }
+}
+
+async fn unique_public_code() -> laravel::Result<String> {
+    loop {
+        let value =
+            u32::from_str_radix(&laravel::str::uuid().to_string().replace('-', "")[..8], 16).unwrap_or_default();
+        let code = format!("{:05}", 10_000 + value % 90_000);
+        if Event::query()
+            .filter(Event::public_code.eq(code.clone()))
+            .first()
+            .await?
+            .is_none()
+        {
+            return Ok(code);
+        }
     }
 }
 
@@ -793,12 +822,37 @@ async fn reserve_event_registration(
             .as_ref()
             .map(|zone| zone.price.clone())
             .unwrap_or_else(|| event.ticket_price.clone());
-        let total_value = unit_price.to_string().parse::<f64>().unwrap_or_default() * f64::from(quantity);
+        let subtotal = unit_price.to_string().parse::<f64>().unwrap_or_default() * f64::from(quantity);
+        let mut total_value = subtotal;
+        if let Some(promo_input) = form.promo_code.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let Some(mut promo) = EventPromoCode::query()
+                .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(promo_input.to_owned()))
+                .lock_for_update()
+                .first()
+                .await?
+            else {
+                return Ok(Err("Kode promo tidak ditemukan untuk event ini.".to_owned()));
+            };
+            if promo.used_at.is_some() {
+                return Ok(Err("Kode promo ini sudah pernah digunakan.".to_owned()));
+            }
+            total_value = compute_promo_total(subtotal, &promo.discount_type, &promo.discount_value);
+            update!(promo {
+                attendee_name: Some(form.name.clone()),
+                attendee_phone: form.phone.clone(),
+                used_at: Some(laravel::now()),
+            })
+            .await?;
+        }
         if !total_value.is_finite() || total_value < 0.0 || (total_value > 0.0 && total_value.round() < 1.0) {
             return Err(laravel::abort(422));
         }
-        let total_amount: Decimal = sanitize_decimal_str(total_value).parse().unwrap_or_default();
         let free = total_value.round() <= 0.0;
+        let service_fee_value = if free { 0.0 } else { (total_value * 0.035).round() };
+        let payable_value = total_value + service_fee_value;
+        let total_amount: Decimal = sanitize_decimal_str(total_value).parse().unwrap_or_default();
+        let service_fee: Decimal = sanitize_decimal_str(service_fee_value).parse().unwrap_or_default();
+        let payable_amount: Decimal = sanitize_decimal_str(payable_value).parse().unwrap_or_default();
         let order_id = (!free).then(|| {
             format!(
                 "EVTPAY-{}-{}",
@@ -850,6 +904,8 @@ async fn reserve_event_registration(
             quantity,
             unit_price,
             total_amount,
+            service_fee,
+            payable_amount,
             status: "pending",
             payment_status: "pending",
             payment_type: Some(if free { "free" } else { "snap" }.to_owned()),
@@ -917,7 +973,7 @@ pub async fn search_suggestions(
     }
 
     let mut builder = Event::query()
-        .filter(Event::status.eq("published") & Event::visibility.eq("public") & Event::starts_at.is_future())
+        .filter(Event::status.eq("published") & Event::visibility.eq("public"))
         .filter(
             Event::title.contains(term.as_str())
                 | Event::tagline.contains(term.as_str())
@@ -938,6 +994,7 @@ pub async fn search_suggestions(
         .await?
         .into_iter()
         .map(|event| EventSearchSuggestion {
+            public_code: event.public_code,
             slug: event.slug,
             title: event.title,
             category: event.category,
@@ -1041,6 +1098,7 @@ pub async fn my_events(Authenticated(user): Authenticated<User>) -> laravel::Res
             } else {
                 json!({
                     "id": event.id,
+                    "public_code": event.public_code,
                     "slug": event.slug,
                     "title": event.title,
                     "category": event.category,
@@ -1093,6 +1151,10 @@ pub async fn create_page(Authenticated(user): Authenticated<User>) -> laravel::R
     .into_response())
 }
 
+pub async fn fees_page() -> Page {
+    inertia::render("Events/Fees", props! {})
+}
+
 pub async fn upload_banner(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<UploadBannerForm>,
@@ -1121,6 +1183,7 @@ pub async fn store_event(
 
     let zones = parse_zones(form.zones_json.as_deref());
     let slug = unique_slug(&form.title).await?;
+    let public_code = unique_public_code().await?;
     let age_restriction = form
         .age_restriction
         .as_deref()
@@ -1200,6 +1263,7 @@ pub async fn store_event(
     db::transaction(async |_| {
         let created = create!(Event {
             user_id: user.id,
+            public_code,
             title: form.title,
             slug,
             tagline,
@@ -1563,7 +1627,7 @@ pub async fn toggle_status(
         .or_abort(404)?;
     event_access::authorize_event_edit(&event, &user).await?;
     let next = if event.status == "published" {
-        "closed"
+        "draft"
     } else {
         "published"
     };
@@ -1572,39 +1636,32 @@ pub async fn toggle_status(
     Ok(Redirect::to("/events/my-events"))
 }
 
-pub async fn destroy_event(
-    Params(slug): Params<String>,
-    Authenticated(user): Authenticated<User>,
-) -> laravel::Result<Redirect> {
+pub async fn show(Params(slug): Params<String>) -> laravel::Result<Redirect> {
     let event = Event::query()
         .filter(Event::slug.eq(slug))
         .first()
         .await?
         .or_abort(404)?;
-    user.authorize(EventPolicy::manage, &event).await?;
-    let regs_count = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id))
-        .count()
-        .await?;
-    if regs_count > 0 {
-        inertia::flash("error", "Event yang sudah memiliki pendaftar tidak dapat dihapus.")?;
-        return Ok(Redirect::to("/events/my-events"));
-    }
-    event.delete().await?;
-    inertia::flash("status", "Event berhasil dihapus.")?;
-    Ok(Redirect::to("/events/my-events"))
+    Ok(Redirect::to(format!("/events/{}/{}", event.public_code, event.slug)))
 }
 
-pub async fn show(
-    Params(slug): Params<String>,
+#[derive(Deserialize)]
+pub struct PublicEventParams {
+    code: String,
+    slug: String,
+}
+
+pub async fn show_by_code(
+    Params(params): Params<PublicEventParams>,
     Query(query): Query<ShowEventQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
     let mut event = Event::query()
-        .filter(Event::slug.eq(slug))
+        .filter(Event::public_code.eq(params.code))
         .first()
         .await?
         .or_abort(404)?;
+    let _ = params.slug;
     let auth_user: Option<User> = request.user().await?;
     let is_owner = auth_user.as_ref().is_some_and(|u| u.id == event.user_id);
     let role = if let Some(user) = auth_user.as_ref() {
@@ -1651,7 +1708,9 @@ pub async fn show(
             .first()
             .await?
             .map(|r| {
-                let total = r.total_amount.to_string().parse::<f64>().unwrap_or_default();
+                let total = r.payable_amount.to_string().parse::<f64>().unwrap_or_default();
+                let ticket_total = r.total_amount.to_string().parse::<f64>().unwrap_or_default();
+                let service_fee = r.service_fee.to_string().parse::<f64>().unwrap_or_default();
                 json!({
                     "order_id": r.order_id,
                     "name": r.name,
@@ -1659,6 +1718,10 @@ pub async fn show(
                     "zone_name": r.zone_name,
                     "quantity": r.quantity,
                     "total_amount": total,
+                    "ticket_total": ticket_total,
+                    "service_fee": service_fee,
+                    "ticket_total_formatted": format_rupiah(ticket_total.round() as i64),
+                    "service_fee_formatted": format_rupiah(service_fee.round() as i64),
                     "total_formatted": format_rupiah(total.round() as i64),
                 })
             })
@@ -1724,7 +1787,7 @@ pub async fn store_registration(
         .first()
         .await?
         .or_abort(404)?;
-    let back_url = format!("/events/{}", event.slug);
+    let back_url = format!("/events/{}/{}", event.public_code, event.slug);
     if form
         .ktp_number
         .as_deref()
@@ -1911,7 +1974,11 @@ pub async fn store_registration(
             return Ok(Redirect::to(&back_url));
         }
     };
-    let total_value = registration.total_amount.to_string().parse::<f64>().unwrap_or_default();
+    let total_value = registration
+        .payable_amount
+        .to_string()
+        .parse::<f64>()
+        .unwrap_or_default();
     if total_value <= 0.0 {
         let confirmed = confirm_paid_registration(registration.id, None).await?;
         session.forget(&pending_session_key(event.id));
@@ -1939,8 +2006,9 @@ pub async fn store_registration(
     let order_id = registration.order_id.clone().ok_or_else(|| laravel::abort(500))?;
     let total_idr = total_value.round() as i64;
     let finish_url = format!(
-        "{}/events/{}",
+        "{}/events/{}/{}",
         laravel::config().app.url.trim_end_matches('/'),
+        event.public_code,
         event.slug
     );
     let item_label = match registration.zone_name.as_deref() {
@@ -2338,41 +2406,78 @@ pub async fn verify_page() -> Page {
     inertia::render("Events/Verify", props! { app_url })
 }
 
-fn extract_event_slug(raw: &str) -> String {
+fn extract_event_identifier(raw: &str) -> (Option<String>, String) {
     let trimmed = raw.trim();
-    if let Some((_, after)) = trimmed.split_once("/events/") {
-        return after
-            .split(['?', '#', '/'])
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_ascii_lowercase();
-    }
-    trimmed
-        .trim_matches('/')
+    let path = trimmed
+        .split_once("/events/")
+        .map_or(trimmed, |(_, after)| after)
         .split(['?', '#'])
         .next()
         .unwrap_or_default()
+        .trim_matches('/');
+    let mut segments = path.split('/');
+    let first = segments.next().unwrap_or_default().trim();
+
+    if first.len() == 5 && first.chars().all(|character| character.is_ascii_digit()) {
+        (
+            Some(first.to_owned()),
+            segments.next().unwrap_or_default().trim().to_ascii_lowercase(),
+        )
+    } else {
+        (None, first.to_ascii_lowercase())
+    }
+}
+
+fn url_origin(raw: &str) -> Option<String> {
+    let (scheme, rest) = raw.trim().split_once("://")?;
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") {
+        return None;
+    }
+    let authority = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default()
         .trim()
-        .to_ascii_lowercase()
+        .to_ascii_lowercase();
+    (!authority.is_empty()).then(|| format!("{}://{authority}", scheme.to_ascii_lowercase()))
 }
 
 pub async fn verify_event(Valid(form): Valid<VerifyEventInput>) -> laravel::Result<Json<serde_json::Value>> {
     let raw = form.query.trim();
     let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
 
-    let slug = extract_event_slug(raw);
+    if raw.contains("://") && url_origin(raw) != url_origin(&app_url) {
+        return Ok(Json(json!({
+            "success": true,
+            "kind": "event",
+            "found": false,
+            "verified": false,
+            "message": format!("Tautan harus berasal dari domain resmi Petcah: {app_url}."),
+        })));
+    }
+
+    let (code, slug) = extract_event_identifier(raw);
+    let Some(code) = code else {
+        return Ok(Json(json!({
+            "success": true,
+            "kind": "event",
+            "found": false,
+            "verified": false,
+            "message": "Halaman event tidak ditemukan di Petcah.",
+        })));
+    };
     if slug.is_empty() {
         return Ok(Json(json!({
             "success": true,
             "kind": "event",
             "found": false,
             "verified": false,
-            "message": "Masukkan tautan halaman event atau slug yang valid."
+            "message": "Slug event belum dicantumkan. Gunakan tautan lengkap /events/{kode-5-digit}/{slug}.",
         })));
     }
 
-    let Some(event) = Event::query().filter(Event::slug.eq(slug)).first().await? else {
+    let event = Event::query().filter(Event::public_code.eq(code)).first().await?;
+    let Some(event) = event else {
         return Ok(Json(json!({
             "success": true,
             "kind": "event",
@@ -2381,6 +2486,16 @@ pub async fn verify_event(Valid(form): Valid<VerifyEventInput>) -> laravel::Resu
             "message": "Halaman event tidak ditemukan di Petcah. Pastikan domain dan tautan event benar."
         })));
     };
+
+    if event.slug != slug {
+        return Ok(Json(json!({
+            "success": true,
+            "kind": "event",
+            "found": false,
+            "verified": false,
+            "message": "Kode dan slug pada tautan tidak cocok dengan halaman event resmi.",
+        })));
+    }
 
     let organizer = User::find(event.user_id).await?;
     let kyc_verified = if let Some(ref org) = organizer {
@@ -2399,6 +2514,7 @@ pub async fn verify_event(Valid(form): Valid<VerifyEventInput>) -> laravel::Resu
         "event": {
             "title": event.title,
             "slug": event.slug,
+            "public_code": event.public_code,
             "category": event.category,
             "starts_at": event.starts_at.to_string(),
             "city": event.city,
@@ -2406,7 +2522,50 @@ pub async fn verify_event(Valid(form): Valid<VerifyEventInput>) -> laravel::Resu
             "organizer_name": event.organizer_name.or_else(|| organizer.map(|u| u.creator.unwrap_or(u.name))),
             "status": event.status,
             "kyc_verified": kyc_verified,
-            "official_url": format!("{app_url}/events/{}", event.slug),
+            "official_url": format!("{app_url}/events/{}/{}", event.public_code, event.slug),
         }
+    })))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct CheckPromoInput {
+    #[validate(required, max_length(64))]
+    pub code: String,
+}
+
+pub async fn check_promo(
+    Params(slug): Params<String>,
+    Valid(form): Valid<CheckPromoInput>,
+) -> laravel::Result<Json<serde_json::Value>> {
+    let event = Event::query()
+        .filter(Event::slug.eq(slug))
+        .first()
+        .await?
+        .or_abort(404)?;
+    let code = form.code.trim();
+    let Some(promo) = EventPromoCode::query()
+        .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(code.to_owned()))
+        .first()
+        .await?
+    else {
+        return Ok(Json(json!({
+            "valid": false,
+            "message": "Kode promo tidak ditemukan untuk event ini."
+        })));
+    };
+    if promo.used_at.is_some() {
+        return Ok(Json(json!({
+            "valid": false,
+            "message": "Kode promo ini sudah pernah digunakan."
+        })));
+    }
+    let discount_value = promo.discount_value.to_string().parse::<f64>().unwrap_or_default();
+    Ok(Json(json!({
+        "valid": true,
+        "code": promo.code,
+        "campaign_name": promo.campaign_name,
+        "discount_type": promo.discount_type,
+        "discount_value": discount_value,
     })))
 }

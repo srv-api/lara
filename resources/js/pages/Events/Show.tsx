@@ -16,6 +16,7 @@ type Zone = {
 
 type EventDetail = {
     id: number;
+    public_code: string;
     slug: string;
     title: string;
     tagline?: string;
@@ -67,6 +68,8 @@ type PendingOrder = {
     email: string;
     zone_name?: string | null;
     quantity: number;
+    ticket_total_formatted: string;
+    service_fee_formatted: string;
     total_formatted: string;
 } | null;
 
@@ -101,6 +104,14 @@ export default function Show({
     const [resending, setResending] = useState(false);
     const [extraAttendees, setExtraAttendees] = useState<AdditionalAttendee[]>([]);
     const [nikError, setNikError] = useState('');
+    const [appliedPromo, setAppliedPromo] = useState<{
+        code: string;
+        campaign_name: string;
+        discount_type: 'percent' | 'fixed';
+        discount_value: number;
+    } | null>(null);
+    const [promoError, setPromoError] = useState('');
+    const [checkingPromo, setCheckingPromo] = useState(false);
 
     const form = useForm({
         ktp_number: '',
@@ -113,6 +124,7 @@ export default function Show({
         zone_id: zones[0]?.id ?? '',
         quantity: 1,
         agree_age: false,
+        promo_code: '',
         notes: '',
     });
 
@@ -130,6 +142,14 @@ export default function Show({
         `${event.title} ${event.tagline ?? ''} ${event.category} ${zones.map((zone) => zone.name).join(' ')}`,
     );
     const totalPrice = unitPrice * Number(form.data.quantity || 1);
+    const discountAmount = appliedPromo
+        ? appliedPromo.discount_type === 'percent'
+            ? totalPrice * (Math.min(100, appliedPromo.discount_value) / 100)
+            : appliedPromo.discount_value
+        : 0;
+    const finalTotalPrice = Math.max(0, totalPrice - discountAmount);
+    const serviceFee = finalTotalPrice > 0 ? Math.round(finalTotalPrice * 0.035) : 0;
+    const payableTotal = finalTotalPrice + serviceFee;
     const ageRestricted = !['all', 'kids'].includes(event.age_restriction);
     const closed = event.status !== 'published' || sales_not_started || sales_ended;
 
@@ -196,9 +216,56 @@ export default function Show({
             ktp_number: data.ktp_number || null,
             gender: data.gender || null,
             jersey_size: data.jersey_size || null,
+            promo_code: appliedPromo?.code || data.promo_code.trim() || null,
             attendees_json: serializedAttendees,
         }));
         form.post(`/events/${event.slug}/register`);
+    }
+
+    async function applyPromoCode() {
+        const code = form.data.promo_code.trim();
+        if (!code) {
+            setPromoError('Masukkan kode promo terlebih dahulu.');
+            return;
+        }
+        setCheckingPromo(true);
+        setPromoError('');
+        try {
+            const response = await fetch(`/events/${event.slug}/check-promo`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    ...(typeof page.props.csrf_token === 'string'
+                        ? { 'X-CSRF-TOKEN': page.props.csrf_token }
+                        : {}),
+                },
+                body: JSON.stringify({ code }),
+            });
+            const data = (await response.json()) as {
+                valid?: boolean;
+                message?: string;
+                code?: string;
+                campaign_name?: string;
+                discount_type?: 'percent' | 'fixed';
+                discount_value?: number;
+            };
+            if (!response.ok || !data.valid || !data.code) {
+                setAppliedPromo(null);
+                setPromoError(data.message || 'Kode promo tidak valid.');
+                return;
+            }
+            setAppliedPromo({
+                code: data.code,
+                campaign_name: data.campaign_name ?? 'Promo',
+                discount_type: data.discount_type ?? 'fixed',
+                discount_value: data.discount_value ?? 0,
+            });
+        } catch {
+            setPromoError('Gagal memeriksa kode promo. Coba lagi.');
+        } finally {
+            setCheckingPromo(false);
+        }
     }
 
     function resendPaymentLink(e: FormEvent) {
@@ -361,7 +428,15 @@ export default function Show({
                                         <span className="font-semibold">{pending_order.zone_name || 'Reguler'} ({pending_order.quantity}x)</span>
                                     </p>
                                     <p className="mt-2 flex justify-between">
-                                        <span className="text-slate-500">Total</span>
+                                        <span className="text-slate-500">Harga tiket</span>
+                                        <span className="font-semibold">{pending_order.ticket_total_formatted}</span>
+                                    </p>
+                                    <p className="mt-2 flex justify-between">
+                                        <span className="text-slate-500">Biaya layanan (3,5%)</span>
+                                        <span className="font-semibold">{pending_order.service_fee_formatted}</span>
+                                    </p>
+                                    <p className="mt-2 flex justify-between border-t border-slate-200 pt-2">
+                                        <span className="font-semibold">Total pembayaran</span>
                                         <span className="font-extrabold text-[#C20E2F]">{pending_order.total_formatted}</span>
                                     </p>
                                 </div>
@@ -375,7 +450,7 @@ export default function Show({
                                         Kirim Ulang Tautan Pembayaran ke Email
                                     </button>
                                     <Link
-                                        href={`/events/${event.slug}?new_order=1`}
+                                        href={`/events/${event.public_code}/${event.slug}?new_order=1`}
                                         className="block w-full rounded-xl border border-slate-200 px-4 py-3 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                     >
                                         Buat Pemesanan Baru / Ganti Email
@@ -519,8 +594,8 @@ export default function Show({
                                                 <label
                                                     key={option.value}
                                                     className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${form.data.gender === option.value
-                                                            ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
-                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                        ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
+                                                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                                                         }`}
                                                 >
                                                     <input
@@ -641,8 +716,8 @@ export default function Show({
                                                         <label
                                                             key={option.value}
                                                             className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${attendee.gender === option.value
-                                                                    ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
-                                                                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                                ? 'border-[#C20E2F] bg-rose-50 text-slate-900'
+                                                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                                                                 }`}
                                                         >
                                                             <input
@@ -712,13 +787,83 @@ export default function Show({
                                             </label>
                                         </div>
                                     )}
+                                    <div className="block text-xs font-semibold text-slate-700">
+                                        <span>Kode Promo (Opsional)</span>
+                                        <div className="mt-1 flex gap-2">
+                                            <input
+                                                type="text"
+                                                disabled={closed || Boolean(appliedPromo)}
+                                                value={form.data.promo_code}
+                                                onChange={(e) => {
+                                                    form.setData('promo_code', e.target.value);
+                                                    setPromoError('');
+                                                }}
+                                                placeholder="Masukkan kode promo"
+                                                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#C20E2F] disabled:bg-slate-50"
+                                            />
+                                            {appliedPromo ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setAppliedPromo(null);
+                                                        form.setData('promo_code', '');
+                                                        setPromoError('');
+                                                    }}
+                                                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    disabled={closed || checkingPromo}
+                                                    onClick={() => void applyPromoCode()}
+                                                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                                                >
+                                                    {checkingPromo ? 'Cek...' : 'Terapkan'}
+                                                </button>
+                                            )}
+                                        </div>
+                                        {promoError && <p className="mt-1.5 text-xs font-medium text-rose-600">{promoError}</p>}
+                                        {appliedPromo && (
+                                            <p className="mt-1.5 text-xs font-semibold text-emerald-700">
+                                                Promo {appliedPromo.campaign_name} diterapkan (-
+                                                {appliedPromo.discount_type === 'percent'
+                                                    ? `${appliedPromo.discount_value}%`
+                                                    : formatIDR(appliedPromo.discount_value)}
+                                                )
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
 
-                                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                                    <span className="text-xs font-semibold text-slate-500">Total Pembayaran</span>
-                                    <span className="text-xl font-extrabold text-[#C20E2F]">
-                                        {totalPrice <= 0 ? 'Gratis' : formatIDR(totalPrice)}
-                                    </span>
+                                <div className="mt-5 space-y-1.5 border-t border-slate-100 pt-4">
+                                    {appliedPromo && (
+                                        <div className="flex items-center justify-between text-xs text-slate-500">
+                                            <span>Diskon Promo</span>
+                                            <span className="font-semibold text-emerald-700">
+                                                -{formatIDR(Math.min(totalPrice, discountAmount))}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {finalTotalPrice > 0 && (
+                                        <>
+                                            <div className="flex items-center justify-between text-xs text-slate-500">
+                                                <span>Harga tiket</span>
+                                                <span className="font-semibold">{formatIDR(finalTotalPrice)}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-xs text-slate-500">
+                                                <span>Biaya layanan (3,5%)</span>
+                                                <span className="font-semibold">{formatIDR(serviceFee)}</span>
+                                            </div>
+                                        </>
+                                    )}
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-semibold text-slate-500">Total Pembayaran</span>
+                                        <span className="text-xl font-extrabold text-[#C20E2F]">
+                                            {finalTotalPrice <= 0 ? 'Gratis' : formatIDR(payableTotal)}
+                                        </span>
+                                    </div>
                                 </div>
 
                                 {Object.values(form.errors).length > 0 && (
@@ -730,7 +875,7 @@ export default function Show({
                                     disabled={closed || busy}
                                     className="mt-5 w-full rounded-xl bg-[#C20E2F] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#a00b26] disabled:opacity-50"
                                 >
-                                    {totalPrice <= 0 ? 'Daftar & Dapatkan E-Ticket' : 'Kirim Tautan Bayar ke Email'}
+                                    {finalTotalPrice <= 0 ? 'Daftar & Dapatkan E-Ticket' : 'Kirim Tautan Bayar ke Email'}
                                 </button>
                             </form>
                         )}

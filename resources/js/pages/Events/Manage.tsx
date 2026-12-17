@@ -4,6 +4,7 @@ import { formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type ManagedEvent = {
     id: number;
+    public_code: string;
     slug: string;
     title: string;
     category: string;
@@ -64,6 +65,12 @@ export default function Manage({
                         </p>
                     </div>
                     <div className="flex gap-3">
+                        <Link
+                            href="/events/fees"
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Info Biaya
+                        </Link>
                         <Link
                             href="/events/create"
                             className="rounded-xl bg-[#C20E2F] px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#a00b26]"
@@ -156,7 +163,7 @@ export default function Manage({
                                                 <td className="px-3 py-3">
                                                     {canViewPage ? (
                                                         <Link
-                                                            href={`/events/${ev.slug}`}
+                                                            href={`/events/${ev.public_code}/${ev.slug}`}
                                                             className="font-bold text-slate-900"
                                                         >
                                                             {ev.title}
@@ -223,7 +230,7 @@ export default function Manage({
                                                         )}
                                                         {canViewPage && (
                                                             <Link
-                                                                href={`/events/${ev.slug}`}
+                                                                href={`/events/${ev.public_code}/${ev.slug}`}
                                                                 className="rounded-md border border-slate-200 px-2 py-1"
                                                             >
                                                                 Halaman
@@ -247,19 +254,6 @@ export default function Manage({
                                                             >
                                                                 Atur Akses
                                                             </Link>
-                                                        )}
-                                                        {isOwner && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    if (window.confirm(`Hapus event "${ev.title}"?`)) {
-                                                                        router.delete(`/events/${ev.slug}`);
-                                                                    }
-                                                                }}
-                                                                className="rounded-md border border-rose-200 px-2 py-1 text-rose-600"
-                                                            >
-                                                                Hapus
-                                                            </button>
                                                         )}
                                                     </div>
                                                 </td>

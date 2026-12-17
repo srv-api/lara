@@ -13,6 +13,15 @@ pub struct EmailVerificationCodeMail {
 }
 
 #[derive(Serialize, Mailable)]
+#[mail(subject = "Permintaan Bantuan Petcah", view = "mail.support-request")]
+pub struct SupportRequestMail {
+    pub name: String,
+    #[mail(reply_to)]
+    pub email: String,
+    pub message: String,
+}
+
+#[derive(Serialize, Mailable)]
 #[mail(
     subject = "Selesaikan Pembayaran Tiket - {event_title} ({order_id})",
     view = "mail.event-payment-link"
@@ -32,7 +41,12 @@ pub struct EventPaymentLinkMail {
 
 impl EventPaymentLinkMail {
     pub fn from_models(event: &Event, reg: &EventRegistration, payment_url: String) -> Self {
-        let total = reg.total_amount.to_string().parse::<f64>().unwrap_or_default().round() as i64;
+        let total = reg
+            .payable_amount
+            .to_string()
+            .parse::<f64>()
+            .unwrap_or_default()
+            .round() as i64;
         let loc = event
             .venue_name
             .as_deref()

@@ -19,7 +19,7 @@ declare global {
 }
 
 type PaymentProps = {
-    event: { slug: string; title: string; starts_at: string; venue_name?: string | null; location?: string | null };
+    event: { public_code: string; slug: string; title: string; starts_at: string; venue_name?: string | null; location?: string | null };
     registration: {
         order_id: string | null;
         name: string;
@@ -27,6 +27,8 @@ type PaymentProps = {
         zone_name?: string | null;
         quantity: number;
         total_amount: string | number;
+        service_fee: string | number;
+        payable_amount: string | number;
         ticket_code: string;
         seat_numbers?: string | null;
         bib_numbers?: string | null;
@@ -135,7 +137,7 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
             )}
 
             <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-md sm:p-8">
-                <Link href={`/events/${event.slug}`} className="text-xs font-bold text-[#C20E2F] hover:underline">
+                <Link href={`/events/${event.public_code}/${event.slug}`} className="text-xs font-bold text-[#C20E2F] hover:underline">
                     ← Kembali ke Halaman Event
                 </Link>
 
@@ -194,10 +196,18 @@ export default function Payment({ event, registration, client_key, snap_js_url, 
                                 <span className="text-slate-500">Tiket</span>
                                 <span className="font-semibold">{registration.zone_name || 'Reguler'} ({registration.quantity}x)</span>
                             </p>
+                            <p className="flex justify-between">
+                                <span className="text-slate-500">Harga tiket</span>
+                                <span className="font-semibold">{formatIDR(registration.total_amount)}</span>
+                            </p>
+                            <p className="flex justify-between">
+                                <span className="text-slate-500">Biaya layanan (3,5%)</span>
+                                <span className="font-semibold">{formatIDR(registration.service_fee)}</span>
+                            </p>
                             <p className="flex justify-between border-t border-slate-200 pt-2">
                                 <span className="font-semibold">Total Pembayaran</span>
                                 <span className="text-lg font-extrabold text-[#C20E2F]">
-                                    {formatIDR(registration.total_amount)}
+                                    {formatIDR(registration.payable_amount)}
                                 </span>
                             </p>
                         </div>
