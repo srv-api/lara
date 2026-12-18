@@ -3,12 +3,12 @@ import type { FormEvent } from 'react';
 import DashboardNav from '../DashboardNav';
 
 export default function Help() {
-    const form = useForm({ name: '', email: '', message: '' });
+    const form = useForm<{ name: string; email: string; message: string; image: File | null }>({ name: '', email: '', message: '', image: null });
     const page = usePage<{ auth?: { user?: unknown | null } }>();
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post('/bantuan');
+        form.post('/bantuan', { forceFormData: true });
     }
 
     return (
@@ -82,6 +82,21 @@ export default function Help() {
                                 className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 outline-none transition focus:border-[#C20E2F] focus:ring-2 focus:ring-rose-100"
                             />
                             {form.errors.message && <p className="mt-1 text-sm text-rose-600">{form.errors.message}</p>}
+                        </div>
+
+                        <div>
+                            <label htmlFor="help-image" className="mb-2 block text-sm font-semibold text-slate-800">
+                                Lampiran Gambar <span className="font-normal text-slate-500">(opsional)</span>
+                            </label>
+                            <input
+                                id="help-image"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(event) => form.setData('image', event.target.files?.[0] ?? null)}
+                                className="block w-full rounded-lg border border-slate-300 px-4 py-3 text-sm file:mr-4 file:rounded-md file:border-0 file:bg-rose-50 file:px-3 file:py-2 file:font-semibold file:text-[#C20E2F]"
+                            />
+                            <p className="mt-1 text-xs text-slate-500">JPG, PNG, atau WebP, maksimal 4 MB.</p>
+                            {form.errors.image && <p className="mt-1 text-sm text-rose-600">{form.errors.image}</p>}
                         </div>
 
                         <button

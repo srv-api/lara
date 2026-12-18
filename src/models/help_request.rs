@@ -7,6 +7,7 @@ pub struct HelpRequest {
     pub name: String,
     pub email: String,
     pub message: String,
+    pub image_path: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

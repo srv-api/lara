@@ -66,6 +66,12 @@ export default function Manage({
                     </div>
                     <div className="flex gap-3">
                         <Link
+                            href="/bantuan"
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Bantuan
+                        </Link>
+                        <Link
                             href="/events/fees"
                             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                         >

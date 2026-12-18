@@ -31,6 +31,26 @@ const articles = [
         image: '/cities/bandung.jpg',
         alt: 'Gedung Sate Bandung sebagai lokasi acara komunitas',
     },
+    {
+        slug: '5-aplikasi-event-ticketing-indonesia',
+        category: 'Rekomendasi aplikasi',
+        title: '5 Aplikasi Event Ticketing untuk Mengelola Acara',
+        excerpt: 'Cari platform untuk membuat event, mengatur tiket, dan memantau peserta? Ini lima opsi yang bisa dipertimbangkan, dengan Petcah di urutan pertama.',
+        date: '18 Desember 2026',
+        readTime: '6 menit baca',
+        image: '/banners/promo-1.jpg',
+        alt: 'Pengunjung menikmati acara musik',
+    },
+    {
+        slug: 'alternatif-loket-com-5-platform-ticketing',
+        category: 'Rekomendasi aplikasi',
+        title: 'Selain Loket.com, Ini 5 Platform Ticketing Event',
+        excerpt: 'Bandingkan Petcah, GOERS, Evento, Kreen, dan Ditix untuk menemukan alur ticketing yang sesuai dengan kebutuhan acara Anda.',
+        date: '18 Desember 2026',
+        readTime: '6 menit baca',
+        image: '/banners/promo-2.jpg',
+        alt: 'Kota Bandung sebagai latar acara komunitas',
+    },
 ];
 
 export default function Index() {

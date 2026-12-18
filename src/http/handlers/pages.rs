@@ -19,6 +19,8 @@ pub async fn blog_show(Params(slug): Params<String>) -> laravel::Result<Page> {
         "cara-mudah-buat-event-di-petcah-com"
             | "tips-sukses-mengelola-event-lari-dan-fun-run"
             | "strategi-check-in-cepat-tanpa-antrean-panjang"
+            | "5-aplikasi-event-ticketing-indonesia"
+            | "alternatif-loket-com-5-platform-ticketing"
     ) {
         return Err(laravel::abort(404));
     }

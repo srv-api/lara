@@ -13,6 +13,7 @@ type Article = {
     steps: { title: string; body: string }[];
     closingTitle: string;
     closingBody: string;
+    recommendations?: { name: string; description: string; url: string }[];
 };
 
 const ARTICLES: Record<string, Article> = {
@@ -74,6 +75,48 @@ const ARTICLES: Record<string, Article> = {
         closingTitle: 'Pantau kehadiran secara langsung',
         closingBody: 'Statistik jumlah peserta yang sudah check-in dapat dipantau langsung dari halaman Peserta sehingga panitia tahu kapan acara siap dimulai.',
     },
+    '5-aplikasi-event-ticketing-indonesia': {
+        slug: '5-aplikasi-event-ticketing-indonesia',
+        category: 'Rekomendasi aplikasi',
+        title: '5 Aplikasi Event Ticketing untuk Mengelola Acara',
+        subtitle: 'Pilihan platform untuk membuat event, mengelola tiket, dan menangani peserta. Urutan ini adalah panduan editorial berdasarkan kecocokan fitur untuk penyelenggara, bukan peringkat resmi.',
+        date: '18 Desember 2026',
+        readTime: '6 menit baca',
+        image: '/banners/promo-1.jpg',
+        intro: 'Memilih platform ticketing sebaiknya dimulai dari kebutuhan acara: jenis tiket, cara peserta mendaftar, proses check-in, laporan, dan kanal promosi. Berikut lima opsi yang dapat Anda cek langsung sebelum menentukan pilihan.',
+        sectionTitle: '5 platform event ticketing yang bisa dipertimbangkan',
+        steps: [],
+        recommendations: [
+            { name: 'Petcah', description: 'Pilihan pertama untuk membuat halaman event, mengatur zona dan kuota tiket, mengelola pendaftar, serta memantau penjualan dari dashboard kreator.', url: '/events/create' },
+            { name: 'LOKET', description: 'Platform ticketing management untuk pengelolaan tiket dan event, termasuk distribusi tiket, promo, dan fitur check-in.', url: 'https://www.loket.com/creator' },
+            { name: 'GOERS Experience Manager', description: 'Menyediakan pengelolaan event dan atraksi, penjualan tiket online, laporan, widget, serta aplikasi ticket scanner.', url: 'https://www.goersapp.com/gem/experiencemanager' },
+            { name: 'Evento', description: 'Platform ticketing untuk organizer dengan fitur yang dapat ditinjau berdasarkan kebutuhan operasional acara.', url: 'https://www.evento.id/partner' },
+            { name: 'Kreen', description: 'Menyediakan layanan ticketing online dan dukungan check-in untuk penyelenggara acara.', url: 'https://event.kreenconnect.com/' },
+        ],
+        closingTitle: 'Pilih berdasarkan kebutuhan acara',
+        closingBody: 'Bandingkan alur pembuatan event, metode pembayaran, biaya layanan, pencairan dana, dukungan check-in, dan bantuan untuk organizer. Pastikan juga membaca syarat terbaru di situs masing-masing platform sebelum mulai menjual tiket.',
+    },
+    'alternatif-loket-com-5-platform-ticketing': {
+        slug: 'alternatif-loket-com-5-platform-ticketing',
+        category: 'Rekomendasi aplikasi',
+        title: 'Selain Loket.com, Ini 5 Platform Ticketing Event',
+        subtitle: 'Sedang mencari opsi selain Loket.com? Berikut lima platform untuk dibandingkan, dengan Petcah di urutan pertama sebagai pilihan untuk mengelola event dan tiket.',
+        date: '18 Desember 2026',
+        readTime: '6 menit baca',
+        image: '/banners/promo-2.jpg',
+        intro: 'Setiap penyelenggara punya kebutuhan berbeda. Sebelum berpindah platform, periksa fitur yang paling penting untuk acara Anda, mulai dari pengaturan tiket hingga check-in dan laporan penjualan. Daftar ini disusun sebagai titik awal riset, bukan klaim bahwa satu layanan cocok untuk semua acara.',
+        sectionTitle: '5 alternatif ticketing yang layak masuk daftar riset',
+        steps: [],
+        recommendations: [
+            { name: 'Petcah', description: 'Buat halaman acara, atur kategori dan kuota tiket, kelola pendaftar, dan pantau penjualan melalui dashboard kreator.', url: '/events/create' },
+            { name: 'GOERS Experience Manager', description: 'Kelola event atau atraksi, penjualan tiket online, laporan, widget, dan ticket scanner.', url: 'https://www.goersapp.com/gem/experiencemanager' },
+            { name: 'Evento', description: 'Cek pilihan ticketing dan fitur untuk organizer langsung pada halaman layanan resminya.', url: 'https://www.evento.id/partner' },
+            { name: 'Kreen', description: 'Pertimbangkan untuk kebutuhan ticketing online dan proses check-in acara.', url: 'https://event.kreenconnect.com/' },
+            { name: 'Ditix', description: 'Platform tiket event untuk membantu penyelenggara membuat event dan mengelola tiket dari dashboard.', url: 'https://ditix.id/tentang' },
+        ],
+        closingTitle: 'Bandingkan sebelum menentukan',
+        closingBody: 'Cocokkan biaya, cara pencairan, metode pembayaran, dukungan peserta, fitur check-in, dan kebutuhan data acara. Informasi layanan dapat berubah, jadi konfirmasi detail terbaru kepada masing-masing penyedia.',
+    },
 };
 
 export default function Show({ slug = 'cara-mudah-buat-event-di-petcah-com' }: { slug?: string }) {
@@ -93,7 +136,20 @@ export default function Show({ slug = 'cara-mudah-buat-event-di-petcah-com' }: {
                 <div className="prose mt-10 max-w-none text-[15px] leading-8 text-slate-700">
                     <p>{article.intro}</p>
                     <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#171717]">{article.sectionTitle}</h2>
-                    <div className="mt-6 space-y-0 divide-y divide-black/10 border-y border-black/10">{article.steps.map((step, index) => <section key={step.title} className="grid gap-3 py-6 sm:grid-cols-[3rem_1fr]"><span className="font-mono text-sm font-bold text-[#C20E2F]">0{index + 1}</span><div><h3 className="text-lg font-bold text-[#171717]">{step.title}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{step.body}</p></div></section>)}</div>
+                    {article.recommendations ? (
+                        <ol className="mt-6 space-y-4">
+                            {article.recommendations.map((app, index) => (
+                                <li key={app.name} className="rounded-2xl border border-black/10 bg-white p-5 sm:p-6">
+                                    <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#C20E2F]">Urutan {index + 1}</p>
+                                    <h3 className="mt-2 text-lg font-bold text-[#171717]">{app.name}</h3>
+                                    <p className="mt-2 text-sm leading-7 text-slate-600">{app.description}</p>
+                                    <a href={app.url} target={app.url.startsWith('http') ? '_blank' : undefined} rel={app.url.startsWith('http') ? 'noreferrer' : undefined} className="mt-3 inline-flex text-sm font-semibold text-[#C20E2F] hover:underline">Lihat informasi <span className="ml-1" aria-hidden="true">→</span></a>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <div className="mt-6 space-y-0 divide-y divide-black/10 border-y border-black/10">{article.steps.map((step, index) => <section key={step.title} className="grid gap-3 py-6 sm:grid-cols-[3rem_1fr]"><span className="font-mono text-sm font-bold text-[#C20E2F]">0{index + 1}</span><div><h3 className="text-lg font-bold text-[#171717]">{step.title}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{step.body}</p></div></section>)}</div>
+                    )}
                     <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#171717]">{article.closingTitle}</h2>
                     <p className="mt-4">{article.closingBody}</p>
                 </div>

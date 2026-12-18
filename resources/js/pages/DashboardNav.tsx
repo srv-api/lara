@@ -30,7 +30,6 @@ export default function DashboardNav() {
             match: (p: string) => p === '/dashboard' || p.startsWith('/dashboard/advanced'),
         },
         { label: 'Event', href: '/events/my-events', match: (p: string) => p.startsWith('/events') },
-        { label: 'Bantuan', href: '/bantuan', match: (p: string) => p.startsWith('/bantuan') },
         {
             label: 'Link in Bio',
             href: '/links/create',
