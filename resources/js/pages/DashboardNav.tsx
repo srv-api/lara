@@ -121,13 +121,27 @@ export default function DashboardNav() {
                                         {kycApproved ? 'Verified' : 'Belum'}
                                     </span>
                                 </Link>
+                                <Link
+                                    href="/bantuan"
+                                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-[#C20E2F]"
+                                >
+                                    Tiket Bantuan
+                                </Link>
                                 {user?.role === 'superadmin' && (
-                                    <Link
-                                        href="/kyc/review"
-                                        className="block px-4 py-2 text-sm font-medium text-[#C20E2F] hover:bg-rose-50"
-                                    >
-                                        Review KYC Admin
-                                    </Link>
+                                    <>
+                                        <Link
+                                            href="/kyc/review"
+                                            className="block px-4 py-2 text-sm font-medium text-[#C20E2F] hover:bg-rose-50"
+                                        >
+                                            Review KYC Admin
+                                        </Link>
+                                        <Link
+                                            href="/bantuan/admin"
+                                            className="block px-4 py-2 text-sm font-medium text-[#C20E2F] hover:bg-rose-50"
+                                        >
+                                            Tiket Bantuan Admin
+                                        </Link>
+                                    </>
                                 )}
                                 <div className="my-1 border-t border-slate-100" />
                                 <button

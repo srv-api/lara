@@ -13,5 +13,5 @@ pub use domain::{
     ProductPolicy, Subscription, Tip, Transaction, TransactionPolicy, UserKyc, UserKycPolicy,
 };
 pub use event_category::EventCategory;
-pub use help_request::HelpRequest;
+pub use help_request::{HelpRequest, HelpRequestReply};
 pub use user::{User, UserFactory};

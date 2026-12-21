@@ -72,7 +72,3 @@ pub async fn blog_show(Params(slug): Params<String>) -> laravel::Result<Page> {
 pub async fn docs() -> Page {
     render_cms("docs").await
 }
-
-pub async fn help() -> Page {
-    inertia::render("Public/Help", props! {})
-}

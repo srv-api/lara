@@ -62,10 +62,20 @@ pub fn routes(route: &mut Router) {
     route.get("/blog", pages::blog);
     route.get("/blog/{slug}", pages::blog_show);
     route.get("/docs", pages::docs);
-    route.get("/bantuan", pages::help);
+    route.get("/bantuan", help::index);
     route
         .post("/bantuan", help::send)
         .middleware(Throttle::per_hour(5).bucket("help-form"));
+    route
+        .get("/bantuan/admin", help::admin_index)
+        .middleware((Authenticate, RequireVerifiedEmail, AuthUrlSignature));
+    route.get("/bantuan/tiket/{code}", help::show);
+    route
+        .post("/bantuan/tiket/{code}/balas", help::reply)
+        .middleware(Throttle::per_hour(30).bucket("help-reply"));
+    route.post("/bantuan/tiket/{code}/status", help::update_status);
+    route.get("/bantuan/tiket/{code}/lampiran", help::attachment);
+    route.get("/bantuan/tiket/{code}/balasan/{reply_id}/lampiran", help::reply_attachment);
     route
         .get("/dashboard", dashboard::index)
         .middleware((Authenticate, RequireVerifiedEmail, AuthUrlSignature));

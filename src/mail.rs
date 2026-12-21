@@ -26,12 +26,25 @@ pub struct EmailVerificationCodeMail {
 }
 
 #[derive(Serialize, Mailable)]
-#[mail(subject = "Permintaan Bantuan Petcah", view = "mail.support-request")]
+#[mail(subject = "Permintaan Bantuan Petcah [{ticket_code}] - {subject}", view = "mail.support-request")]
 pub struct SupportRequestMail {
+    pub ticket_code: String,
+    pub subject: String,
     pub name: String,
     #[mail(reply_to)]
     pub email: String,
     pub message: String,
+}
+
+#[derive(Serialize, Mailable)]
+#[mail(subject = "Balasan Tiket Bantuan [{ticket_code}] - {subject}", view = "mail.support-ticket-reply")]
+pub struct SupportTicketReplyMail {
+    pub ticket_code: String,
+    pub subject: String,
+    pub sender_name: String,
+    pub sender_role: String,
+    pub message: String,
+    pub ticket_url: String,
 }
 
 #[derive(Serialize, Mailable)]
