@@ -14,6 +14,16 @@ fn schedule(schedule: &mut Schedule) {
         .hourly()
         .name("database-backup")
         .without_overlapping_for(10.minutes());
+    schedule
+        .call(release_stale_event_reservations)
+        .every_five_minutes()
+        .name("release-stale-event-reservations")
+        .without_overlapping_for(5.minutes());
+}
+
+pub async fn release_stale_event_reservations() -> laravel::Result<()> {
+    let _ = crate::services::midtrans::release_stale_pending_registrations().await?;
+    Ok(())
 }
 
 pub async fn delete_accounts_past_grace_period() -> laravel::Result<()> {

@@ -2,7 +2,6 @@ use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
-use laravel::mail;
 use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
@@ -13,7 +12,10 @@ use serde_json::json;
 
 use crate::http::handlers::{event_access, event_payments};
 use crate::mail::EventPaymentLinkMail;
-use crate::models::{Event, EventCategory, EventPromoCode, EventRegistration, EventZone, User, UserKyc};
+use crate::models::{
+    Event, EventCategory, EventJerseyAllocation, EventPromoCode, EventRegistration, EventRegistrationNik, EventZone,
+    User, UserKyc,
+};
 use crate::services::midtrans::{
     confirm_paid_registration, create_snap_transaction, fail_pending_registration, format_rupiah,
 };
@@ -602,9 +604,30 @@ async fn reserve_event_registration(
             return Ok(Err("Penjualan tiket event ini sedang ditutup.".to_owned()));
         }
 
+        if event.bib_enabled && quantity > 1 {
+            return Ok(Err(
+                "Event ini hanya menerima 1 tiket per pendaftaran.".to_owned(),
+            ));
+        }
+
+        if quantity > event.max_tickets_per_order.max(1) {
+            return Ok(Err(format!(
+                "Maksimal {} tiket per pesanan.",
+                event.max_tickets_per_order.max(1)
+            )));
+        }
+
+        let mut requested_sizes: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
         if event.jersey_size_selection_enabled {
-            let mut requested_sizes: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+            let allowed_sizes: Vec<String> = event
+                .jersey_sizes
+                .as_deref()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default();
             if let Some(size) = form.jersey_size.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                if !allowed_sizes.iter().any(|available| available == size) {
+                    return Ok(Err("Silakan pilih salah satu ukuran jersey yang tersedia.".to_owned()));
+                }
                 *requested_sizes.entry(size.to_owned()).or_insert(0) += 1;
             }
             if let Some(extra) = form
@@ -619,6 +642,9 @@ async fn reserve_event_registration(
                         .map(str::trim)
                         .filter(|s| !s.is_empty())
                     {
+                        if !allowed_sizes.iter().any(|available| available == size) {
+                            return Ok(Err("Ukuran jersey peserta tidak tersedia.".to_owned()));
+                        }
                         *requested_sizes.entry(size.to_owned()).or_insert(0) += 1;
                     }
                 }
@@ -629,32 +655,20 @@ async fn reserve_event_registration(
                     .as_deref()
                     .and_then(|raw| serde_json::from_str(raw).ok())
                     .unwrap_or_default();
-                let registrations = EventRegistration::query()
-                    .filter(EventRegistration::event_id.eq(event.id))
+                let allocations = EventJerseyAllocation::query()
+                    .filter(EventJerseyAllocation::event_id.eq(event.id))
+                    .lock_for_update()
                     .get()
                     .await?;
-                for (size, need) in requested_sizes {
-                    let capacity = capacities.get(&size).copied().unwrap_or(0);
-                    let mut taken = 0_i32;
-                    for reg in registrations
+                for (size, need) in &requested_sizes {
+                    let capacity = capacities.get(size).copied().unwrap_or(0);
+                    let taken = allocations
                         .iter()
-                        .filter(|r| matches!(r.status.as_str(), "pending" | "confirmed"))
-                    {
-                        if reg.jersey_size.as_deref() == Some(size.as_str()) {
-                            taken += 1;
-                        }
-                        if let Some(extra) = reg
-                            .attendees_json
-                            .as_deref()
-                            .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
-                        {
-                            taken += extra
-                                .iter()
-                                .filter(|a| a.jersey_size.as_deref() == Some(size.as_str()))
-                                .count() as i32;
-                        }
-                    }
-                    if capacity > 0 && taken + need > capacity {
+                        .find(|a| a.size == *size)
+                        .map(|a| a.allocated_count)
+                        .unwrap_or(0);
+                    let next_taken = taken.checked_add(*need).ok_or_else(|| laravel::abort(422))?;
+                    if capacity > 0 && next_taken > capacity {
                         return Ok(Err(format!("Ukuran jersey {size} sudah habis.")));
                     }
                 }
@@ -730,37 +744,16 @@ async fn reserve_event_registration(
             if incoming_niks.iter().any(|nik| !unique_check.insert(nik.as_str())) {
                 return Ok(Err("Nomor KTP (NIK) setiap peserta harus berbeda.".to_owned()));
             }
-            let event_regs = EventRegistration::query()
-                .filter(EventRegistration::event_id.eq(event.id))
-                .get()
-                .await?;
-            for reg in event_regs {
-                let is_active = reg.status == "confirmed"
-                    || matches!(reg.payment_status.as_str(), "paid" | "free" | "pending");
-                if !is_active {
-                    continue;
-                }
-                if let Some(existing_nik) = normalize_nik(reg.ktp_number.as_deref())
-                    && incoming_niks.contains(&existing_nik)
-                {
+            for nik in &incoming_niks {
+                let exists = EventRegistrationNik::query()
+                    .filter(EventRegistrationNik::event_id.eq(event.id) & EventRegistrationNik::nik.eq(nik.clone()))
+                    .first()
+                    .await?
+                    .is_some();
+                if exists {
                     return Ok(Err(format!(
-                        "Nomor KTP (NIK) {existing_nik} sudah terdaftar pada event ini."
+                        "Nomor KTP (NIK) {nik} sudah terdaftar pada event ini."
                     )));
-                }
-                if let Some(extra) = reg
-                    .attendees_json
-                    .as_deref()
-                    .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
-                {
-                    for attendee in extra {
-                        if let Some(existing_nik) = normalize_nik(attendee.ktp_number.as_deref())
-                            && incoming_niks.contains(&existing_nik)
-                        {
-                            return Ok(Err(format!(
-                                "Nomor KTP (NIK) {existing_nik} sudah terdaftar pada event ini."
-                            )));
-                        }
-                    }
                 }
             }
         }
@@ -824,6 +817,7 @@ async fn reserve_event_registration(
             .unwrap_or_else(|| event.ticket_price.clone());
         let subtotal = unit_price.to_string().parse::<f64>().unwrap_or_default() * f64::from(quantity);
         let mut total_value = subtotal;
+        let mut used_promo_id: Option<i64> = None;
         if let Some(promo_input) = form.promo_code.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let Some(mut promo) = EventPromoCode::query()
                 .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(promo_input.to_owned()))
@@ -837,6 +831,7 @@ async fn reserve_event_registration(
                 return Ok(Err("Kode promo ini sudah pernah digunakan.".to_owned()));
             }
             total_value = compute_promo_total(subtotal, &promo.discount_type, &promo.discount_value);
+            used_promo_id = Some(promo.id);
             update!(promo {
                 attendee_name: Some(form.name.clone()),
                 attendee_phone: form.phone.clone(),
@@ -874,6 +869,7 @@ async fn reserve_event_registration(
         let registration = create!(EventRegistration {
             event_id: event.id,
             event_zone_id: selected_zone.as_ref().map(|zone| zone.id),
+            promo_code_id: used_promo_id,
             zone_name: selected_zone.as_ref().map(|zone| zone.name.clone()),
             name: form.name.clone(),
             email: form.email.clone(),
@@ -913,6 +909,37 @@ async fn reserve_event_registration(
             notes: form.notes.clone(),
         })
         .await?;
+
+        for nik in incoming_niks {
+            create!(EventRegistrationNik {
+                event_id: event.id,
+                registration_id: registration.id,
+                nik,
+            })
+            .await?;
+        }
+
+        for (size, need) in requested_sizes {
+            if let Some(mut existing) = EventJerseyAllocation::query()
+                .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq(size.clone()))
+                .lock_for_update()
+                .first()
+                .await?
+            {
+                let allocated_count = existing
+                    .allocated_count
+                    .checked_add(need)
+                    .ok_or_else(|| laravel::abort(422))?;
+                update!(existing { allocated_count }).await?;
+            } else {
+                create!(EventJerseyAllocation {
+                    event_id: event.id,
+                    size,
+                    allocated_count: need,
+                })
+                .await?;
+            }
+        }
 
         Ok(Ok(registration))
     })
@@ -1651,12 +1678,43 @@ pub struct PublicEventParams {
     slug: String,
 }
 
+fn record_event_view(event_id: i64) {
+    static VIEW_COUNTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<i64, i32>>> =
+        std::sync::OnceLock::new();
+    static FLUSH_SCHEDULED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    if laravel::config().app.env == laravel::config::app::Environment::Testing {
+        return;
+    }
+
+    let map = VIEW_COUNTS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    if let Ok(mut guard) = map.lock() {
+        *guard.entry(event_id).or_insert(0) += 1;
+    }
+
+    if !FLUSH_SCHEDULED.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        laravel::task::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            FLUSH_SCHEDULED.store(false, std::sync::atomic::Ordering::Release);
+            let drained: Vec<(i64, i32)> = map
+                .lock()
+                .map(|mut guard| guard.drain().collect())
+                .unwrap_or_default();
+            for (id, delta) in drained {
+                let _ = db::query!("UPDATE events SET views_count = views_count + {delta} WHERE id = {id}")
+                    .statement()
+                    .await;
+            }
+        });
+    }
+}
+
 pub async fn show_by_code(
     Params(params): Params<PublicEventParams>,
     Query(query): Query<ShowEventQuery>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let mut event = Event::query()
+    let event = Event::query()
         .filter(Event::public_code.eq(params.code))
         .first()
         .await?
@@ -1677,20 +1735,29 @@ pub async fn show_by_code(
     }
 
     if !has_dashboard_access {
-        let next_views = event.views_count + 1;
-        update!(event {
-            views_count: next_views
-        })
-        .await?;
+        record_event_view(event.id);
     }
 
-    let zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
-        .order_by(EventZone::price)
-        .get()
-        .await?;
-
-    let creator = User::find(event.user_id).await?;
+    let (zones_res, creator_res, allocations_res) = tokio::join!(
+        EventZone::query()
+            .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+            .order_by(EventZone::price)
+            .get(),
+        User::find(event.user_id),
+        async {
+            if event.jersey_size_selection_enabled {
+                EventJerseyAllocation::query()
+                    .filter(EventJerseyAllocation::event_id.eq(event.id))
+                    .get()
+                    .await
+            } else {
+                Ok(Vec::new())
+            }
+        }
+    );
+    let zones = zones_res?;
+    let creator = creator_res?;
+    let allocations = allocations_res?;
     let session_key = pending_session_key(event.id);
     if query.new_order == "1" {
         if let Ok(session) = request.session() {
@@ -1738,18 +1805,10 @@ pub async fn show_by_code(
             .as_deref()
             .and_then(|raw| serde_json::from_str(raw).ok())
             .unwrap_or_default();
-        let jersey_registrations = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(event.id))
-            .get()
-            .await?;
-        let jersey_taken: std::collections::HashMap<String, i32> = jersey_registrations
-            .iter()
-            .filter(|registration| matches!(registration.status.as_str(), "pending" | "confirmed"))
-            .filter_map(|registration| registration.jersey_size.as_ref())
-            .fold(std::collections::HashMap::new(), |mut counts, size| {
-                *counts.entry(size.clone()).or_insert(0) += 1;
-                counts
-            });
+        let jersey_taken: std::collections::HashMap<String, i32> = allocations
+            .into_iter()
+            .map(|alloc| (alloc.size, alloc.allocated_count))
+            .collect();
         jersey_capacities
             .into_iter()
             .map(|(size, capacity)| {
@@ -2049,13 +2108,11 @@ pub async fn store_registration(
 
     let signed_payment_url =
         laravel::url::temporary_signed_route(event_payments::show, 24.hours(), (&event.slug, &order_id))?;
-    let _ = mail::to(&registration.email)
-        .send(EventPaymentLinkMail::from_models(
-            &event,
-            &registration,
-            signed_payment_url,
-        ))
-        .await;
+    crate::mail::send_non_blocking(
+        registration.email.clone(),
+        EventPaymentLinkMail::from_models(&event, &registration, signed_payment_url),
+    )
+    .await;
 
     session.put(&pending_session_key(event.id), order_id);
 
@@ -2328,69 +2385,76 @@ pub async fn check_in(
         .await?
         .or_abort(404)?;
     event_access::authorize_attendees(&event, &user).await?;
-    let mut reg = EventRegistration::find(id).await?.or_abort(404)?;
-    if reg.event_id != event.id {
-        return Err(laravel::abort(404));
-    }
-    if reg.status != "confirmed" || !matches!(reg.payment_status.as_str(), "paid" | "free") {
-        inertia::flash(
-            "error",
-            "Tiket belum lunas atau belum terkonfirmasi sehingga tidak bisa check-in.",
-        )?;
-        return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
-    }
 
     let requested_code = Some(query.ticket_code.trim().to_owned()).filter(|s| !s.is_empty());
-
-    let all_codes = {
-        let list = code_list(reg.ticket_codes.as_deref());
-        if list.is_empty() {
-            vec![reg.ticket_code.clone()]
-        } else {
-            list
-        }
-    };
-    let mut checked_map: std::collections::BTreeMap<String, String> = reg
-        .checked_in_tickets
-        .as_deref()
-        .and_then(|raw| serde_json::from_str(raw).ok())
-        .unwrap_or_default();
-
-    let now = laravel::now();
-    let now_str = now.to_string();
-
-    if let Some(code) = requested_code {
-        let Some(matched_code) = all_codes.iter().find(|c| c.eq_ignore_ascii_case(&code)).cloned() else {
+    let flash_message = db::transaction(async |_| {
+        let mut reg = EventRegistration::query()
+            .filter(EventRegistration::id.eq(id))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        if reg.event_id != event.id {
             return Err(laravel::abort(404));
-        };
-        if checked_map.contains_key(&matched_code) || reg.checked_in_at.is_some() {
-            inertia::flash("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali.")?;
-            return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
         }
-        checked_map.insert(matched_code, now_str);
-    } else {
-        if reg.checked_in_at.is_some() {
-            inertia::flash("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali.")?;
-            return Ok(Redirect::to(format!("/events/{}/check-in", event.slug)));
+        if reg.status != "confirmed" || !matches!(reg.payment_status.as_str(), "paid" | "free") {
+            return Ok((
+                "error",
+                "Tiket belum lunas atau belum terkonfirmasi sehingga tidak bisa check-in.",
+            ));
         }
-        for code in &all_codes {
-            checked_map.entry(code.clone()).or_insert_with(|| now_str.clone());
-        }
-    }
 
-    let all_checked_in = all_codes.iter().all(|code| checked_map.contains_key(code));
-    let checked_in_tickets = Some(serde_json::to_string(&checked_map)?);
-    let checked_in_at = if all_checked_in {
-        Some(now.into())
-    } else {
-        reg.checked_in_at
-    };
-    update!(reg {
-        checked_in_tickets,
-        checked_in_at,
+        let all_codes = {
+            let list = code_list(reg.ticket_codes.as_deref());
+            if list.is_empty() {
+                vec![reg.ticket_code.clone()]
+            } else {
+                list
+            }
+        };
+        let mut checked_map: std::collections::BTreeMap<String, String> = reg
+            .checked_in_tickets
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+
+        let now = laravel::now();
+        let now_str = now.to_string();
+
+        if let Some(code) = requested_code.as_deref() {
+            let Some(matched_code) = all_codes.iter().find(|c| c.eq_ignore_ascii_case(code)).cloned() else {
+                return Err(laravel::abort(404));
+            };
+            if checked_map.contains_key(&matched_code) || reg.checked_in_at.is_some() {
+                return Ok(("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali."));
+            }
+            checked_map.insert(matched_code, now_str);
+        } else {
+            if reg.checked_in_at.is_some() {
+                return Ok(("status", "Tiket ini sudah check-in dan tidak dapat diubah kembali."));
+            }
+            for code in &all_codes {
+                checked_map.entry(code.clone()).or_insert_with(|| now_str.clone());
+            }
+        }
+
+        let all_checked_in = all_codes.iter().all(|code| checked_map.contains_key(code));
+        let checked_in_tickets = Some(serde_json::to_string(&checked_map)?);
+        let checked_in_at = if all_checked_in {
+            Some(now.into())
+        } else {
+            reg.checked_in_at
+        };
+        update!(reg {
+            checked_in_tickets,
+            checked_in_at,
+        })
+        .await?;
+        Ok(("status", "Status check-in peserta diperbarui."))
     })
     .await?;
-    inertia::flash("status", "Status check-in peserta diperbarui.")?;
+
+    inertia::flash(flash_message.0, flash_message.1)?;
     Ok(Redirect::to(format!("/events/{}/check-in", event.slug)))
 }
 

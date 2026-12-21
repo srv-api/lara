@@ -318,6 +318,7 @@ pub struct EventRegistration {
     pub event_id: i64,
     pub user_id: Option<i64>,
     pub event_zone_id: Option<i64>,
+    pub promo_code_id: Option<i64>,
     pub zone_name: Option<String>,
     #[default]
     pub quantity: i32,
@@ -371,6 +372,27 @@ pub struct EventPromoCode {
     pub attendee_name: Option<String>,
     pub attendee_phone: Option<String>,
     pub used_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventRegistrationNik {
+    pub id: i64,
+    pub event_id: i64,
+    pub registration_id: i64,
+    pub nik: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct EventJerseyAllocation {
+    pub id: i64,
+    pub event_id: i64,
+    pub size: String,
+    #[default]
+    pub allocated_count: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

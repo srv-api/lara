@@ -1,8 +1,21 @@
-use laravel::mail::Mailable;
+use laravel::mail::{self, Mailable};
 use serde::Serialize;
 
 use crate::models::{Event, EventRegistration};
 use crate::services::midtrans::format_rupiah;
+
+pub async fn send_non_blocking<M>(recipient: String, mailable: M)
+where
+    M: Mailable + Send + 'static,
+{
+    if laravel::config().app.env == laravel::config::app::Environment::Testing {
+        let _ = mail::to(&recipient).send(mailable).await;
+    } else {
+        laravel::task::spawn(async move {
+            let _ = mail::to(&recipient).send(mailable).await;
+        });
+    }
+}
 
 #[derive(Serialize, Mailable)]
 #[mail(subject = "Kode verifikasi email Petcah", view = "mail.email-verification-code")]

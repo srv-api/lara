@@ -53,8 +53,36 @@ const articles = [
     },
 ];
 
-export default function Index() {
-    const [featured, ...others] = articles;
+type DbArticle = {
+    slug: string;
+    category: string;
+    title: string;
+    excerpt: string;
+    image_url?: string | null;
+    read_time: string;
+    published_label: string;
+};
+
+export default function Index({
+    dbArticles = [],
+    hasDbArticles = false,
+}: {
+    dbArticles?: DbArticle[];
+    hasDbArticles?: boolean;
+}) {
+    const mergedArticles = hasDbArticles
+        ? dbArticles.map((item) => ({
+            slug: item.slug,
+            category: item.category,
+            title: item.title,
+            excerpt: item.excerpt,
+            date: item.published_label,
+            readTime: item.read_time,
+            image: item.image_url || '/blog-image/cara-mudah-buat-event-petcah.png',
+            alt: item.title,
+        }))
+        : articles;
+    const [featured, ...others] = mergedArticles;
     return (
         <main className="min-h-screen bg-[#faf9f6] text-[#171717]">
             <Head title="Blog - petcah." />
@@ -74,34 +102,42 @@ export default function Index() {
                     <div><h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl">Blog petcah.</h1><p className="mt-4 max-w-xl text-base leading-7 text-slate-600">Cerita, panduan, dan ide untuk membuat komunitas dan event jadi lebih hidup.</p></div>
                     <span className="font-mono text-xs uppercase tracking-widest text-slate-400">Panduan · Komunitas · Kreator</span>
                 </div>
-                <Link href={`/blog/${featured.slug}`} className="group mt-10 grid overflow-hidden rounded-3xl bg-[#171717] text-white shadow-xl md:grid-cols-[1.15fr_0.85fr]">
-                    <div className="relative min-h-64 overflow-hidden bg-[#31080d] md:min-h-[390px]">
-                        <img src={featured.image} alt={featured.alt} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
-                        <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{featured.category}</span>
+                {!featured ? (
+                    <div className="mt-10 rounded-3xl border border-black/10 bg-white p-10 text-center text-sm text-slate-600 shadow-sm">
+                        Belum ada artikel yang dipublikasikan.
                     </div>
-                    <div className="flex flex-col justify-center p-7 sm:p-10">
-                        <p className="font-mono text-xs text-white/50">{featured.date} <span className="px-2">·</span> {featured.readTime}</p>
-                        <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{featured.title}</h2>
-                        <p className="mt-4 text-sm leading-7 text-white/65">{featured.excerpt}</p>
-                        <span className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#ffb5bf] transition group-hover:gap-3">Baca artikel <span aria-hidden="true">→</span></span>
-                    </div>
-                </Link>
-                <div className="mt-8 grid gap-6 md:grid-cols-2">
-                    {others.map((item) => (
-                        <Link key={item.slug} href={`/blog/${item.slug}`} className="group flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                            <div className="relative h-52 overflow-hidden bg-slate-100">
-                                <img src={item.image} alt={item.alt} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                                <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{item.category}</span>
+                ) : (
+                    <>
+                        <Link href={`/blog/${featured.slug}`} className="group mt-10 grid overflow-hidden rounded-3xl bg-[#171717] text-white shadow-xl md:grid-cols-[1.15fr_0.85fr]">
+                            <div className="relative min-h-64 overflow-hidden bg-[#31080d] md:min-h-[390px]">
+                                <img src={featured.image} alt={featured.alt} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
+                                <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{featured.category}</span>
                             </div>
-                            <div className="flex flex-1 flex-col p-6">
-                                <p className="font-mono text-xs text-slate-400">{item.date} · {item.readTime}</p>
-                                <h3 className="mt-3 text-xl font-bold leading-snug text-[#171717] group-hover:text-[#C20E2F]">{item.title}</h3>
-                                <p className="mt-2.5 flex-1 text-sm leading-6 text-slate-600">{item.excerpt}</p>
-                                <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#C20E2F]">Baca artikel <span aria-hidden="true">→</span></span>
+                            <div className="flex flex-col justify-center p-7 sm:p-10">
+                                <p className="font-mono text-xs text-white/50">{featured.date} <span className="px-2">·</span> {featured.readTime}</p>
+                                <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{featured.title}</h2>
+                                <p className="mt-4 text-sm leading-7 text-white/65">{featured.excerpt}</p>
+                                <span className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#ffb5bf] transition group-hover:gap-3">Baca artikel <span aria-hidden="true">→</span></span>
                             </div>
                         </Link>
-                    ))}
-                </div>
+                        <div className="mt-8 grid gap-6 md:grid-cols-2">
+                            {others.map((item) => (
+                                <Link key={item.slug} href={`/blog/${item.slug}`} className="group flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                                    <div className="relative h-52 overflow-hidden bg-slate-100">
+                                        <img src={item.image} alt={item.alt} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                                        <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{item.category}</span>
+                                    </div>
+                                    <div className="flex flex-1 flex-col p-6">
+                                        <p className="font-mono text-xs text-slate-400">{item.date} · {item.readTime}</p>
+                                        <h3 className="mt-3 text-xl font-bold leading-snug text-[#171717] group-hover:text-[#C20E2F]">{item.title}</h3>
+                                        <p className="mt-2.5 flex-1 text-sm leading-6 text-slate-600">{item.excerpt}</p>
+                                        <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#C20E2F]">Baca artikel <span aria-hidden="true">→</span></span>
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    </>
+                )}
             </section>
             <footer className="border-t border-black/10 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap gap-5 px-5 py-7 font-mono text-[10px] text-slate-500 sm:px-8"><Link href="/">petcah.com</Link><Link href="/policy">Privasi</Link><Link href="/terms">Syarat</Link></div></footer>
         </main>

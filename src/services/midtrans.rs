@@ -1,14 +1,17 @@
 use laravel::db;
 use laravel::http::client;
-use laravel::mail;
 use laravel::model::update;
 use laravel::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha512};
 
 use crate::config::services::Midtrans;
+use crate::http::handlers::events::AttendeeDetail;
 use crate::mail::EventTicketConfirmedMail;
-use crate::models::{Event, EventRegistration, EventZone};
+use crate::models::{
+    Event, EventJerseyAllocation, EventPromoCode, EventRegistration, EventRegistrationNik, EventZone,
+};
 
 pub fn is_production() -> bool {
     laravel::config()
@@ -217,6 +220,7 @@ pub async fn confirm_paid_registration(
         if reg.payment_status == "paid" || reg.payment_status == "free" || reg.status == "confirmed" {
             return Ok((reg, Some(event), false));
         }
+        let was_pending = reg.payment_status == "pending";
         let qty = reg.quantity.max(1);
 
         let mut allocated_seats: Option<Vec<String>> = reg
@@ -238,7 +242,14 @@ pub async fn confirm_paid_registration(
                 .await?
             {
                 if let Some(cap) = zone.capacity {
-                    if zone.registered_count + qty > cap {
+                    let next_zone_count = zone.registered_count.checked_add(qty).ok_or_else(|| laravel::abort(409))?;
+                    if next_zone_count > cap {
+                        return Err(laravel::abort(409));
+                    }
+                }
+                if let Some(cap) = event.capacity {
+                    let next_event_count = event.registrations_count.checked_add(qty).ok_or_else(|| laravel::abort(409))?;
+                    if next_event_count > cap {
                         return Err(laravel::abort(409));
                     }
                 }
@@ -257,16 +268,22 @@ pub async fn confirm_paid_registration(
                 if allocated_bibs.is_none() {
                     allocated_bibs = allocate_bib_numbers(&event, Some(&zone), qty);
                 }
-                let next_registered = zone.registered_count + qty;
+                let next_registered = zone.registered_count.checked_add(qty).ok_or_else(|| laravel::abort(409))?;
+                let next_zone_reserved = if was_pending {
+                    zone.reserved_count.saturating_sub(qty)
+                } else {
+                    zone.reserved_count
+                };
                 update!(zone {
                     registered_count: next_registered,
-                    reserved_count: zone.reserved_count.saturating_sub(qty),
+                    reserved_count: next_zone_reserved,
                 })
                 .await?;
             }
         } else {
             if let Some(cap) = event.capacity {
-                if event.registrations_count + qty > cap {
+                let next_event_count = event.registrations_count.checked_add(qty).ok_or_else(|| laravel::abort(409))?;
+                if next_event_count > cap {
                     return Err(laravel::abort(409));
                 }
             }
@@ -280,10 +297,15 @@ pub async fn confirm_paid_registration(
             }
         }
 
-        let next_event_count = event.registrations_count + qty;
+        let next_event_count = event.registrations_count.checked_add(qty).ok_or_else(|| laravel::abort(409))?;
+        let next_event_reserved = if was_pending {
+            event.reserved_count.saturating_sub(qty)
+        } else {
+            event.reserved_count
+        };
         update!(event {
             registrations_count: next_event_count,
-            reserved_count: event.reserved_count.saturating_sub(qty),
+            reserved_count: next_event_reserved,
         })
         .await?;
 
@@ -329,10 +351,11 @@ pub async fn confirm_paid_registration(
 
     if newly_confirmed {
         if let Some(event) = event_opt {
-            let mail_res = mail::to(&updated_reg.email)
-                .send(EventTicketConfirmedMail::from_models(&event, &updated_reg))
-                .await;
-            let _ = mail_res;
+            crate::mail::send_non_blocking(
+                updated_reg.email.clone(),
+                EventTicketConfirmedMail::from_models(&event, &updated_reg),
+            )
+            .await;
         }
     }
 
@@ -407,6 +430,70 @@ pub async fn fail_pending_registration(
             reserved_count: event.reserved_count.saturating_sub(qty)
         })
         .await?;
+
+        if let Some(promo_id) = registration.promo_code_id {
+            if let Some(mut promo) = EventPromoCode::query()
+                .filter(EventPromoCode::id.eq(promo_id))
+                .lock_for_update()
+                .first()
+                .await?
+            {
+                update!(promo {
+                    attendee_name: None::<String>,
+                    attendee_phone: None::<String>,
+                    used_at: None::<Timestamp>,
+                })
+                .await?;
+            }
+        }
+
+        let nik_rows = EventRegistrationNik::query()
+            .filter(EventRegistrationNik::registration_id.eq(registration.id))
+            .get()
+            .await?;
+        for nik_row in nik_rows {
+            nik_row.delete().await?;
+        }
+
+        let mut jersey_counts: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+        if let Some(size) = registration
+            .jersey_size
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            *jersey_counts.entry(size.to_owned()).or_insert(0) += 1;
+        }
+        if let Some(extra) = registration
+            .attendees_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<Vec<AttendeeDetail>>(raw).ok())
+        {
+            for attendee in extra {
+                if let Some(size) = attendee
+                    .jersey_size
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    *jersey_counts.entry(size.to_owned()).or_insert(0) += 1;
+                }
+            }
+        }
+        for (size, count) in jersey_counts {
+            if let Some(mut allocation) = EventJerseyAllocation::query()
+                .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq(size))
+                .lock_for_update()
+                .first()
+                .await?
+            {
+                update!(allocation {
+                    allocated_count: allocation.allocated_count.saturating_sub(count),
+                })
+                .await?;
+            }
+        }
+
         update!(registration {
             status: status.to_owned(),
             payment_status: status.to_owned(),
@@ -417,6 +504,53 @@ pub async fn fail_pending_registration(
         Ok(registration)
     })
     .await
+}
+
+/// Reconciles pending registrations older than 30 minutes against Midtrans
+/// and releases expired/abandoned reservations so held quotas, promo codes,
+/// NIKs, and jersey sizes return to the available pool.
+pub async fn release_stale_pending_registrations() -> laravel::Result<usize> {
+    let now = laravel::now();
+    let check_cutoff = (now.clone() - 30.minutes()).timestamp();
+    let expire_cutoff = (now - 24.hours()).timestamp();
+
+    let pending = EventRegistration::query()
+        .filter(
+            EventRegistration::payment_status.eq("pending")
+                & EventRegistration::created_at.lt(check_cutoff),
+        )
+        .order_by(EventRegistration::created_at)
+        .limit(50)
+        .get()
+        .await?;
+
+    let mut released = 0_usize;
+    for reg in pending {
+        let is_past_expiry = reg.created_at <= expire_cutoff;
+        let Some(order_id) = reg.order_id.as_deref() else {
+            let _ = fail_pending_registration(reg.id, "expired", json!({ "reason": "stale_pending_no_order" })).await?;
+            released += 1;
+            continue;
+        };
+
+        let expected_amount = reg.payable_amount.to_string().parse::<f64>().unwrap_or_default();
+        if let Some(payload) = fetch_transaction_status(order_id).await? {
+            if is_settlement_payload(&payload, expected_amount) {
+                let _ = confirm_paid_registration(reg.id, Some(payload)).await?;
+            } else if let Some(failed) = is_failed_payload(&payload) {
+                let _ = fail_pending_registration(reg.id, failed, payload).await?;
+                released += 1;
+            } else if is_past_expiry {
+                let _ = fail_pending_registration(reg.id, "expired", payload).await?;
+                released += 1;
+            }
+        } else if is_past_expiry {
+            let _ = fail_pending_registration(reg.id, "expired", json!({ "reason": "stale_pending_timeout" })).await?;
+            released += 1;
+        }
+    }
+
+    Ok(released)
 }
 
 pub fn format_rupiah(amount: i64) -> String {

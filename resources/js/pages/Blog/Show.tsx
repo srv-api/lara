@@ -119,7 +119,76 @@ const ARTICLES: Record<string, Article> = {
     },
 };
 
-export default function Show({ slug = 'cara-mudah-buat-event-di-petcah-com' }: { slug?: string }) {
+type DbArticle = {
+    slug: string;
+    category: string;
+    title: string;
+    excerpt: string;
+    content: string;
+    image_url?: string | null;
+    read_time: string;
+    published_label: string;
+};
+
+export default function Show({
+    slug = 'cara-mudah-buat-event-di-petcah-com',
+    dbArticle,
+}: {
+    slug?: string;
+    dbArticle?: DbArticle | null;
+}) {
+    if (dbArticle) {
+        const blocks = dbArticle.content
+            .split(/\n{2,}/)
+            .map((part) => part.trim())
+            .filter(Boolean);
+        return (
+            <main className="min-h-screen bg-[#faf9f6] text-[#171717]">
+                <Head title={`${dbArticle.title} - Blog petcah.`} />
+                <header className="border-b border-black/10 bg-white">
+                    <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+                        <Link href="/" className="text-xl font-extrabold tracking-tight">petcah<span className="text-[#C20E2F]">.</span></Link>
+                        <Link href="/blog" className="text-sm font-semibold text-slate-600 hover:text-[#C20E2F]">← Semua artikel</Link>
+                    </div>
+                </header>
+                <article className="mx-auto max-w-4xl px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
+                    <nav className="font-mono text-xs text-slate-400">
+                        <Link href="/blog" className="hover:text-[#C20E2F]">Blog</Link>
+                        <span className="px-2">/</span>
+                        <span className="text-slate-600">{dbArticle.category}</span>
+                    </nav>
+                    <header className="mt-8">
+                        <span className="rounded-full bg-[#C20E2F]/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C20E2F]">{dbArticle.category}</span>
+                        <h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">{dbArticle.title}</h1>
+                        <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">{dbArticle.excerpt}</p>
+                        <p className="mt-5 font-mono text-xs text-slate-400">{dbArticle.published_label} <span className="px-2">·</span> {dbArticle.read_time}</p>
+                    </header>
+                    {dbArticle.image_url && (
+                        <div className="relative mt-10 min-h-64 overflow-hidden rounded-3xl bg-[#31080d] sm:min-h-[420px]">
+                            <img src={dbArticle.image_url} alt={dbArticle.title} className="absolute inset-0 h-full w-full object-cover" />
+                        </div>
+                    )}
+                    <div className="prose mt-10 max-w-none space-y-5 text-[15px] leading-8 text-slate-700">
+                        {blocks.map((block, index) =>
+                            block.startsWith('## ') ? (
+                                <h2 key={index} className="mt-10 text-2xl font-bold tracking-tight text-[#171717]">{block.slice(3)}</h2>
+                            ) : (
+                                <p key={index} className="whitespace-pre-line">{block}</p>
+                            ),
+                        )}
+                    </div>
+                    <aside className="mt-12 rounded-3xl bg-[#171717] p-7 text-white sm:p-9">
+                        <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#ffb5bf]">Siap mulai?</p>
+                        <h2 className="mt-3 text-2xl font-bold">Wujudkan event Anda di Petcah.</h2>
+                        <p className="mt-2 text-sm leading-6 text-white/60">Buat halaman acara dan mulai ajak komunitas bergabung.</p>
+                        <Link href="/events/create" className="mt-6 inline-flex rounded-full bg-[#C20E2F] px-5 py-3 text-sm font-bold text-white hover:bg-[#a00b26]">Buat Event <span className="ml-2">→</span></Link>
+                    </aside>
+                    <div className="mt-10 border-t border-black/10 pt-6"><Link href="/blog" className="text-sm font-semibold text-[#C20E2F]">← Kembali ke Blog petcah.</Link></div>
+                </article>
+            </main>
+        );
+    }
+
     const article = ARTICLES[slug] ?? ARTICLES['cara-mudah-buat-event-di-petcah-com'];
     return (
         <main className="min-h-screen bg-[#faf9f6] text-[#171717]">

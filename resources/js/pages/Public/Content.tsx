@@ -43,7 +43,46 @@ const copy: Record<string, { title: string; intro: string; updated?: string; sec
     },
 };
 
-export default function Content({ page }: { page: string }) {
-    const data = copy[page] ?? copy.blog;
+type DbCmsPage = {
+    slug: string;
+    title: string;
+    intro: string;
+    content: string;
+    updated_label?: string | null;
+};
+
+function parseCmsContent(content: string): Section[] {
+    const sections: Section[] = [];
+    let currentTitle = 'Informasi';
+    let currentBody: string[] = [];
+
+    for (const rawBlock of content.split(/\n{2,}/)) {
+        const block = rawBlock.trim();
+        if (!block) continue;
+        if (block.startsWith('## ')) {
+            if (currentBody.length > 0) {
+                sections.push({ title: currentTitle, body: currentBody });
+                currentBody = [];
+            }
+            currentTitle = block.slice(3).trim();
+        } else {
+            currentBody.push(block);
+        }
+    }
+    if (currentBody.length > 0) {
+        sections.push({ title: currentTitle, body: currentBody });
+    }
+    return sections;
+}
+
+export default function Content({ page, cmsPage }: { page: string; cmsPage?: DbCmsPage | null }) {
+    const data = cmsPage
+        ? {
+            title: cmsPage.title,
+            intro: cmsPage.intro,
+            updated: cmsPage.updated_label ?? undefined,
+            sections: parseCmsContent(cmsPage.content),
+        }
+        : (copy[page] ?? copy.blog);
     return <main className="min-h-screen bg-[#0B0C0E] px-6 py-8 text-[#EAE8E1] sm:px-10"><Head title={`${data.title} - petcah.`} /><div className="mx-auto max-w-4xl"><header className="flex items-center justify-between border-b border-white/10 pb-5"><Link href="/" className="font-mono text-sm font-semibold tracking-[0.16em] text-[#85D7D0]">petcah.</Link><nav className="flex gap-4 font-mono text-[10px] text-[#9498A0]"><Link href="/events">Event</Link><Link href="/community">Komunitas</Link><Link href="/login">Masuk</Link></nav></header><p className="mt-10 font-mono text-[10px] uppercase tracking-[0.2em] text-[#85D7D0]">Petcah · Informasi</p><h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{data.title}</h1><p className="mt-4 max-w-2xl text-base leading-7 text-[#9498A0]">{data.intro}</p>{data.updated && <p className="mt-4 font-mono text-[10px] text-[#626770]">Terakhir diperbarui: {data.updated}</p>}<div className="mt-10 divide-y divide-white/10 border-y border-white/10">{data.sections.map((section, index) => <section key={section.title} className="py-7"><h2 className="text-lg font-semibold"><span className="mr-3 font-mono text-xs text-[#85D7D0]">{String(index + 1).padStart(2, '0')}</span>{section.title}</h2>{section.body.map((paragraph) => <p key={paragraph} className="mt-3 max-w-3xl text-sm leading-7 text-[#C8C8C4]">{paragraph}</p>)}</section>)}</div><footer className="mt-10 flex flex-wrap gap-4 border-t border-white/10 pt-6 font-mono text-[10px] text-[#626770]"><Link href="/policy">Privasi</Link><Link href="/terms">Syarat</Link><Link href="/refund">Refund</Link><Link href="/blog">Blog</Link></footer></div></main>;
 }
