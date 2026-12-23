@@ -278,7 +278,7 @@ pub async fn register(Valid(input): Valid<Register>) -> laravel::Result<Json<Val
     issue_token(user).await
 }
 
-pub async fn login(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Result<Json<Value>> {
+pub async fn login(input: ValidRequest<Login>) -> laravel::Result<Json<Value>> {
     let ip = input.request().ip().to_string();
     verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
@@ -286,9 +286,12 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Res
     let key = format!("login:{}|{}", input.email, ip);
     rate_limit::check(&key, limit).await??;
 
-    let Some(user) = auth.validate(&input.email, &input.password).await? else {
-        rate_limit::hit(&key, limit).await?;
-        return Err(laravel::abort(401));
+    let user = match User::first_where(User::email.eq(input.email.clone())).await? {
+        Some(user) if laravel::hash::check(&input.password, &user.password).await => user,
+        _ => {
+            rate_limit::hit(&key, limit).await?;
+            return Err(laravel::abort(401));
+        }
     };
     rate_limit::clear(&key).await?;
     issue_token(user).await
