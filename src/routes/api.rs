@@ -4,10 +4,15 @@ use laravel::prelude::*;
 
 use crate::http::{
     guards::SanctumTokens,
-    handlers::{account_access, auth, event_payments, google_auth, links, profile, reports, settings, transactions},
+    handlers::{
+        account_access, auth, event_payments, google_auth, links, profile, reports, settings, transactions, welcome,
+    },
 };
 
 pub fn routes(route: &mut Router) {
+    route
+        .get("/events", welcome::api_events)
+        .middleware(Throttle::per_minute(60).bucket("api-events"));
     route
         .post("/auth/register", auth::register)
         .middleware(Throttle::per_hour(5).bucket("register"));

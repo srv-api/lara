@@ -1,6 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use crate::models::{Event, EventCategory, EventZone};
 
@@ -30,23 +31,7 @@ pub struct LandingEventCard {
     pub registrations_count: i32,
 }
 
-async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> laravel::Result<Page> {
-    if let Some(loc) = forced_locale {
-        if let Ok(session) = request.session() {
-            session.put("locale", loc.to_owned());
-        }
-    }
-    let active_locale = forced_locale
-        .map(str::to_owned)
-        .or_else(|| {
-            request
-                .session()
-                .ok()
-                .and_then(|s| s.get::<String>("locale"))
-                .filter(|l| matches!(l.as_str(), "en" | "id" | "ms" | "th" | "ja" | "ko"))
-        })
-        .unwrap_or_else(|| "id".to_owned());
-
+async fn fetch_landing_data() -> laravel::Result<(Vec<LandingEventCard>, Vec<String>)> {
     let events = Event::query()
         .filter(Event::status.eq("published") & Event::visibility.eq("public"))
         .order_by(Event::starts_at)
@@ -114,10 +99,41 @@ async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> larav
         });
     }
 
+    Ok((cards, categories))
+}
+
+async fn render_welcome(request: &Request, forced_locale: Option<&str>) -> laravel::Result<Page> {
+    if let Some(loc) = forced_locale {
+        if let Ok(session) = request.session() {
+            session.put("locale", loc.to_owned());
+        }
+    }
+    let active_locale = forced_locale
+        .map(str::to_owned)
+        .or_else(|| {
+            request
+                .session()
+                .ok()
+                .and_then(|s| s.get::<String>("locale"))
+                .filter(|l| matches!(l.as_str(), "en" | "id" | "ms" | "th" | "ja" | "ko"))
+        })
+        .unwrap_or_else(|| "id".to_owned());
+
+    let (cards, categories) = fetch_landing_data().await?;
+
     Ok(inertia::render(
         "Welcome",
         props! { events => cards, categories, locale => active_locale },
     ))
+}
+
+pub async fn api_events() -> laravel::Result<Json<Value>> {
+    let (events, categories) = fetch_landing_data().await?;
+    Ok(Json(json!({
+        "success": true,
+        "events": events,
+        "categories": categories,
+    })))
 }
 
 pub async fn show(request: Request) -> laravel::Result<Page> {
