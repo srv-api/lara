@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use crate::http::{
     guards::SanctumTokens,
     handlers::{
-        account_access, auth, event_payments, google_auth, links, profile, reports, settings, transactions, welcome,
+        account_access, auth, buyer_tickets, event_payments, google_auth, links, profile, reports, settings,
+        transactions, welcome,
     },
 };
 
@@ -67,5 +68,24 @@ pub fn routes(route: &mut Router) {
             route.get("/v1/reports/transactions", reports::transactions);
             route.get("/v1/reports/expenses", reports::expenses);
             route.get("/v1/reports/top-products", reports::top_products);
+
+            // Ticket buyer mobile API (authenticated + verified)
+            route.get("/v1/buyer/events/{code}", buyer_tickets::show_event);
+            route
+                .post("/v1/buyer/events/{code}/check-promo", buyer_tickets::check_promo)
+                .middleware(Throttle::per_minute(20).bucket("buyer-check-promo"));
+            route
+                .post("/v1/buyer/events/{code}/orders", buyer_tickets::store_order)
+                .middleware(Throttle::per_minute(10).bucket("buyer-checkout"));
+            route.get("/v1/buyer/tickets", buyer_tickets::index_tickets);
+            route.get("/v1/buyer/tickets/{order_or_id}", buyer_tickets::show_ticket);
+            route.post(
+                "/v1/buyer/tickets/{order_or_id}/refresh-payment",
+                buyer_tickets::refresh_payment,
+            );
+            route.post("/v1/buyer/tickets/{order_or_id}/cancel", buyer_tickets::cancel_order);
+            route.get("/v1/buyer/bookmarks", buyer_tickets::index_bookmarks);
+            route.post("/v1/buyer/bookmarks/{code}", buyer_tickets::store_bookmark);
+            route.delete("/v1/buyer/bookmarks/{code}", buyer_tickets::destroy_bookmark);
         });
 }

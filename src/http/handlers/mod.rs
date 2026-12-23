@@ -1,5 +1,6 @@
 pub mod account_access;
 pub mod auth;
+pub mod buyer_tickets;
 pub mod community;
 pub mod creator_profiles;
 pub mod dashboard;

@@ -377,6 +377,15 @@ pub struct EventPromoCode {
 }
 
 #[model]
+pub struct EventBookmark {
+    pub id: i64,
+    pub user_id: i64,
+    pub event_id: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
 pub struct EventRegistrationNik {
     pub id: i64,
     pub event_id: i64,

@@ -286,12 +286,12 @@ fn parse_zones(raw: Option<&str>) -> Vec<ZoneInput> {
         .collect()
 }
 
-fn normalize_nik(raw: Option<&str>) -> Option<String> {
+pub(crate) fn normalize_nik(raw: Option<&str>) -> Option<String> {
     raw.map(|value| value.chars().filter(|c| c.is_ascii_digit()).collect::<String>())
         .filter(|digits| !digits.is_empty())
 }
 
-fn compute_promo_total(subtotal: f64, discount_type: &str, discount_value: &Decimal) -> f64 {
+pub(crate) fn compute_promo_total(subtotal: f64, discount_type: &str, discount_value: &Decimal) -> f64 {
     let val = discount_value.to_string().parse::<f64>().unwrap_or_default().max(0.0);
     let discount = match discount_type {
         "percent" => subtotal * (val.min(100.0) / 100.0),
@@ -306,7 +306,7 @@ fn sanitize_decimal_str(val: f64) -> String {
     format!("{:.2}", clamped)
 }
 
-fn code_list(raw: Option<&str>) -> Vec<String> {
+pub(crate) fn code_list(raw: Option<&str>) -> Vec<String> {
     raw.and_then(|value| serde_json::from_str::<Vec<String>>(value).ok())
         .unwrap_or_default()
 }
@@ -576,7 +576,7 @@ pub(crate) fn ts_is_before_now(ts: &Timestamp) -> bool {
     ts <= &laravel::now().timestamp()
 }
 
-fn ts_is_after_now(ts: &Timestamp) -> bool {
+pub(crate) fn ts_is_after_now(ts: &Timestamp) -> bool {
     ts >= &laravel::now().timestamp()
 }
 
@@ -586,6 +586,15 @@ fn pending_session_key(event_id: i64) -> String {
 
 async fn reserve_event_registration(
     event_id: i64,
+    form: &RegistrationForm,
+    quantity: i32,
+) -> laravel::Result<Result<EventRegistration, String>> {
+    reserve_event_registration_with_user(event_id, None, form, quantity).await
+}
+
+pub(crate) async fn reserve_event_registration_with_user(
+    event_id: i64,
+    user_id: Option<i64>,
     form: &RegistrationForm,
     quantity: i32,
 ) -> laravel::Result<Result<EventRegistration, String>> {
@@ -868,6 +877,7 @@ async fn reserve_event_registration(
 
         let registration = create!(EventRegistration {
             event_id: event.id,
+            user_id,
             event_zone_id: selected_zone.as_ref().map(|zone| zone.id),
             promo_code_id: used_promo_id,
             zone_name: selected_zone.as_ref().map(|zone| zone.name.clone()),
