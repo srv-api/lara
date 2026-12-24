@@ -60,6 +60,7 @@ pub async fn blog_show(Params(slug): Params<String>) -> laravel::Result<Page> {
                 | "strategi-check-in-cepat-tanpa-antrean-panjang"
                 | "5-aplikasi-event-ticketing-indonesia"
                 | "alternatif-loket-com-5-platform-ticketing"
+                | "game-simulasi-viral-macet-di-jakarta-nyelip"
         )
     {
         return Err(laravel::abort(404));

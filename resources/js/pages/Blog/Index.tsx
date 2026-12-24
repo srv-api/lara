@@ -51,6 +51,16 @@ const articles = [
         image: '/banners/promo-2.jpg',
         alt: 'Kota Bandung sebagai latar acara komunitas',
     },
+    {
+        slug: 'game-simulasi-viral-macet-di-jakarta-nyelip',
+        category: 'Game & teknologi',
+        title: 'Game Simulasi Viral Macet Di Jakarta. NYELIP!',
+        excerpt: 'Kenali game simulasi lalu lintas Nyelip! dan ikuti langkah bermainnya di ponsel atau komputer langsung dari browser.',
+        date: '24 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/cities/simulator.png',
+        alt: 'Jalanan Jakarta yang ramai',
+    },
 ];
 
 type DbArticle = {
@@ -71,7 +81,8 @@ export default function Index({
     hasDbArticles?: boolean;
 }) {
     const mergedArticles = hasDbArticles
-        ? dbArticles.map((item) => ({
+        ? [
+            ...dbArticles.map((item) => ({
             slug: item.slug,
             category: item.category,
             title: item.title,
@@ -80,7 +91,9 @@ export default function Index({
             readTime: item.read_time,
             image: item.image_url || '/blog-image/cara-mudah-buat-event-petcah.png',
             alt: item.title,
-        }))
+            })),
+            ...articles.filter((article) => !dbArticles.some((item) => item.slug === article.slug)),
+        ]
         : articles;
     const [featured, ...others] = mergedArticles;
     return (

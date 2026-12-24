@@ -117,6 +117,27 @@ const ARTICLES: Record<string, Article> = {
         closingTitle: 'Bandingkan sebelum menentukan',
         closingBody: 'Cocokkan biaya, cara pencairan, metode pembayaran, dukungan peserta, fitur check-in, dan kebutuhan data acara. Informasi layanan dapat berubah, jadi konfirmasi detail terbaru kepada masing-masing penyedia.',
     },
+    'game-simulasi-viral-macet-di-jakarta-nyelip': {
+        slug: 'game-simulasi-viral-macet-di-jakarta-nyelip',
+        category: 'Game & teknologi',
+        title: 'Game Simulasi Viral Macet Di Jakarta. NYELIP!',
+        subtitle: 'Coba simulasi menyelip di tengah lalu lintas TB Simatupang langsung dari browser, tanpa instal aplikasi.',
+        date: '24 Desember 2026',
+        readTime: '4 menit baca',
+        image: '/cities/simulator.png',
+        intro: 'Nyelip! adalah game peramban bertema lalu lintas Jakarta yang mengajak pemain melewati kepadatan Jalan TB Simatupang. Menurut informasi yang diberikan Petcah.com, game ini dibuat studio teknologi INSYNTIVE dan dipopulerkan Dhany Indraswara. Pemain dapat membukanya melalui browser di ponsel atau komputer tanpa registrasi akun.',
+        sectionTitle: '6 langkah mulai bermain Nyelip!',
+        steps: [
+            { title: 'Buka game di browser', body: 'Kunjungi situs resmi Nyelip! di insyntive.com/tbsimatupang/ melalui browser pada ponsel atau komputer.' },
+            { title: 'Masukkan nama panggilan', body: 'Isi nickname yang ingin ditampilkan sebagai identitas Anda di papan peringkat.' },
+            { title: 'Pilih motor dan kamera', body: 'Pilih jenis sepeda motor yang tersedia dan atur sudut pandang kamera sesuai kenyamanan.' },
+            { title: 'Mulai melaju', body: 'Tekan atau ketuk tombol GAS! untuk memulai permainan di jalur yang padat.' },
+            { title: 'Gunakan kontrol sesuai perangkat', body: 'Di ponsel, arahkan motor dengan joystick virtual di layar sentuh. Di komputer, gunakan tombol arah pada keyboard.' },
+            { title: 'Kirim skor setelah finis', body: 'Selesaikan lintasan dari kawasan Lebak Bulus menuju Pasar Rebo, lalu kirim hasil permainan agar skor tercatat di papan peringkat.' },
+        ],
+        closingTitle: 'Siap mencoba?',
+        closingBody: 'Buka situs resmi Nyelip! melalui browser dan ikuti petunjuk di layar. Informasi popularitas dan jumlah pemain dalam sumber artikel merujuk pada laporan per 24 Desember 2026.',
+    },
 };
 
 type DbArticle = {
