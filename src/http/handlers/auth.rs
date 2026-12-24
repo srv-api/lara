@@ -250,7 +250,7 @@ pub struct WebRegister {
 
 #[derive(Serialize)]
 pub struct PublicUser {
-    id: i64,
+    id: String,
     name: String,
     email: String,
     avatar: Option<String>,
@@ -267,6 +267,7 @@ pub async fn register(Valid(input): Valid<Register>) -> laravel::Result<Json<Val
         invalid!(email => "Domain email tidak memiliki DNS MX record.");
     }
     let user = create!(User {
+        id: crate::support::ids::next_id("users").await?,
         name: input.name,
         email: input.email,
         password: input.password,
@@ -308,9 +309,9 @@ pub async fn logout(Authenticated(user): Authenticated<User>, request: Request) 
     let Some((id, _)) = token.split_once('|') else {
         return Err(laravel::abort(401));
     };
-    let Ok(id) = id.parse::<i64>() else {
+    if id.is_empty() {
         return Err(laravel::abort(401));
-    };
+    }
     let Some(token_record) = PersonalAccessToken::find(id).await? else {
         return Err(laravel::abort(401));
     };
@@ -327,8 +328,9 @@ pub(crate) async fn issue_token(user: User) -> laravel::Result<Json<Value>> {
     let plain = laravel::str::uuid().to_string();
     let digest = hex::encode(Sha256::digest(plain.as_bytes()));
     let token = create!(PersonalAccessToken {
+        id: crate::support::ids::next_id("personal_access_tokens").await?,
         tokenable_type: "App\\Models\\User",
-        tokenable_id: user.id,
+        tokenable_id: user.id.clone(),
         name: "api",
         token: digest,
         abilities: Some("[\"*\"]".to_owned()),
@@ -413,7 +415,7 @@ pub async fn web_login(auth: Auth<User>, session: Session, input: ValidRequest<L
 
     rate_limit::clear(&key).await?;
     if let Ok(Some(user)) = auth.user().await {
-        remove_other_device_sessions(user.id, &session).await?;
+        remove_other_device_sessions(&user.id, &session).await?;
     }
     if let Some(token) = session.pull::<String>("event_invitation_token") {
         return Ok(Redirect::to(format!("/event-invitations/{token}")));
@@ -426,7 +428,7 @@ pub async fn web_login(auth: Auth<User>, session: Session, input: ValidRequest<L
     Ok(Redirect::intended(crate::http::handlers::dashboard::index, ()))
 }
 
-pub(crate) async fn remove_other_device_sessions(user_id: i64, session: &Session) -> laravel::Result<()> {
+pub(crate) async fn remove_other_device_sessions(user_id: &str, session: &Session) -> laravel::Result<()> {
     let settings = &laravel::config().session;
     if settings.driver != laravel::config::session::Driver::Database {
         return Ok(());
@@ -460,6 +462,7 @@ pub async fn web_register(auth: Auth<User>, input: ValidRequest<WebRegister>) ->
     verify_turnstile_if_enabled(input.cf_turnstile_response.as_deref(), &ip).await?;
 
     let user = create!(User {
+        id: crate::support::ids::next_id("users").await?,
         name: input.name.clone(),
         email: input.email.clone(),
         password: input.password.clone(),

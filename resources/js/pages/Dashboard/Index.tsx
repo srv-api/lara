@@ -14,7 +14,7 @@ type DashboardStats = {
 };
 
 type RecentReg = {
-    id: number;
+    id: string;
     event_title: string;
     event_slug: string;
     name: string;

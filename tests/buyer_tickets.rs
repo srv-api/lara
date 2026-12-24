@@ -11,8 +11,9 @@ async fn create_bearer_token(user: &User) -> laravel::Result<String> {
     let plain = laravel::str::uuid().to_string();
     let digest = hex::encode(Sha256::digest(plain.as_bytes()));
     let token = create!(PersonalAccessToken {
+        id: app::support::ids::next_id("personal_access_tokens").await?,
         tokenable_type: "App\\Models\\User",
-        tokenable_id: user.id,
+        tokenable_id: user.id.clone(),
         name: "mobile-test",
         token: digest,
         abilities: Some("[\"*\"]".to_owned()),
@@ -31,6 +32,7 @@ async fn buyer_endpoints_require_authentication_and_verified_email(app: Applicat
         .assert_unauthorized();
 
     let unverified = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "unverifiedbuyer",
         email: "unverified@test.local",
         password: "password",
@@ -51,6 +53,7 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
     let _mail_fake = mail::fake();
 
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "eventcreator",
         email: "creator@test.local",
         email_verified_at: laravel::now(),
@@ -59,6 +62,7 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
     .await?;
 
     let buyer = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "buyerone",
         email: "buyer1@test.local",
         email_verified_at: laravel::now(),
@@ -70,6 +74,7 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
 
     let price: Decimal = "100000.00".parse().unwrap();
     let event = create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: creator.id,
         public_code: "77881",
         title: "Workshop Rust Mobile",
@@ -88,7 +93,8 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
     .await?;
 
     let zone = create!(EventZone {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_zones").await?,
+        event_id: event.id.clone(),
         name: "Reguler",
         seating_type: "free",
         price: price.clone(),
@@ -99,7 +105,8 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
 
     let discount_val: Decimal = "100.00".parse().unwrap();
     create!(EventPromoCode {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_promo_codes").await?,
+        event_id: event.id.clone(),
         campaign_name: "Gratis 100%",
         code: "FREE100",
         discount_type: "percent",
@@ -224,6 +231,7 @@ async fn buyer_can_view_event_bookmark_check_promo_and_buy_free_ticket(app: Appl
 #[laravel::test]
 async fn buyer_can_cancel_pending_order_and_release_quota(app: Application) -> laravel::Result<()> {
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "creatorcancel",
         email: "creatorcancel@test.local",
         email_verified_at: laravel::now(),
@@ -231,6 +239,7 @@ async fn buyer_can_cancel_pending_order_and_release_quota(app: Application) -> l
     })
     .await?;
     let buyer = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "buyercancel",
         email: "buyercancel@test.local",
         email_verified_at: laravel::now(),
@@ -241,6 +250,7 @@ async fn buyer_can_cancel_pending_order_and_release_quota(app: Application) -> l
 
     let price: Decimal = "50000.00".parse().unwrap();
     let event = create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: creator.id,
         public_code: "99112",
         title: "Konser Cancel Test",
@@ -261,8 +271,9 @@ async fn buyer_can_cancel_pending_order_and_release_quota(app: Application) -> l
     let order_id = format!("EVTPAY-{}-CANCEL1", event.id);
     let payable: Decimal = "103500.00".parse().unwrap();
     create!(EventRegistration {
-        event_id: event.id,
-        user_id: Some(buyer.id),
+        id: app::support::ids::next_id("event_registrations").await?,
+        event_id: event.id.clone(),
+        user_id: Some(buyer.id.clone()),
         name: buyer.name.clone(),
         email: buyer.email.clone(),
         ticket_code: "TKT-CANCEL01",

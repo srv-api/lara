@@ -3,8 +3,8 @@ use laravel::time::Timestamp;
 
 #[model]
 pub struct HelpRequest {
-    pub id: i64,
-    pub user_id: Option<i64>,
+    pub id: String,
+    pub user_id: Option<String>,
     pub ticket_code: Option<String>,
     #[serde(skip)]
     pub access_token: Option<String>,
@@ -26,9 +26,9 @@ pub struct HelpRequest {
 
 #[model]
 pub struct HelpRequestReply {
-    pub id: i64,
-    pub help_request_id: i64,
-    pub user_id: Option<i64>,
+    pub id: String,
+    pub help_request_id: String,
+    pub user_id: Option<String>,
     #[default]
     pub sender_type: String,
     pub sender_name: String,

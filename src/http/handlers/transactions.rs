@@ -59,19 +59,19 @@ pub async fn dashboard(
     let cutoff = range_cutoff_prefix(&range);
 
     let events = Event::query()
-        .filter(Event::user_id.eq(user.id))
+        .filter(Event::user_id.eq(user.id.clone()))
         .order_by(Event::starts_at.desc())
         .get()
         .await?;
 
     let links = Link::query()
-        .filter(Link::user_id.eq(user.id))
+        .filter(Link::user_id.eq(user.id.clone()))
         .order_by(Link::clicks.desc())
         .get()
         .await?;
-    let products = Product::query().filter(Product::user_id.eq(user.id)).get().await?;
+    let products = Product::query().filter(Product::user_id.eq(user.id.clone())).get().await?;
     let all_ledger = Transaction::query()
-        .filter(Transaction::user_id.eq(user.id))
+        .filter(Transaction::user_id.eq(user.id.clone()))
         .order_by(Transaction::transaction_date.desc())
         .get()
         .await?;
@@ -80,13 +80,13 @@ pub async fn dashboard(
         .filter(|tr| ts_in_range(&tr.transaction_date.to_string(), cutoff.as_deref()))
         .collect();
     let withdrawals = EventWithdrawal::query()
-        .filter(EventWithdrawal::user_id.eq(user.id))
+        .filter(EventWithdrawal::user_id.eq(user.id.clone()))
         .order_by(EventWithdrawal::created_at.desc())
         .get()
         .await?;
-    let kyc = UserKyc::query().filter(UserKyc::user_id.eq(user.id)).first().await?;
+    let kyc = UserKyc::query().filter(UserKyc::user_id.eq(user.id.clone())).first().await?;
     let payout_accounts = PaymentAccount::query()
-        .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq("bank"))
+        .filter(PaymentAccount::user_id.eq(user.id.clone()) & PaymentAccount::account_type.eq("bank"))
         .get()
         .await?;
 
@@ -104,12 +104,12 @@ pub async fn dashboard(
 
     for ev in &events {
         let zones = EventZone::query()
-            .filter(EventZone::event_id.eq(ev.id))
+            .filter(EventZone::event_id.eq(ev.id.clone()))
             .order_by(EventZone::price)
             .get()
             .await?;
         let regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id) & EventRegistration::status.eq("confirmed"))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()) & EventRegistration::status.eq("confirmed"))
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
@@ -369,6 +369,7 @@ pub async fn store_web(
     let transaction_type = if kind == "expense" { "expense" } else { "income" };
     let note = form.note.or(form.description);
     create!(Transaction {
+        id: crate::support::ids::next_id("transactions").await?,
         user_id: user.id,
         title: form.title,
         transaction_type,
@@ -383,7 +384,7 @@ pub async fn store_web(
 }
 
 pub async fn destroy_web(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let record = Transaction::find(id).await?.or_abort(404)?;
@@ -405,7 +406,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 }
 
 pub async fn show(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Json<serde_json::Value>> {
     let record = Transaction::find(id).await?.or_abort(404)?;
@@ -427,6 +428,7 @@ pub async fn store(
     let transaction_type = if kind == "expense" { "expense" } else { "income" };
     let note = form.note.or(form.description);
     let created = create!(Transaction {
+        id: crate::support::ids::next_id("transactions").await?,
         user_id: user.id,
         title: form.title,
         transaction_type,
@@ -440,7 +442,7 @@ pub async fn store(
 }
 
 pub async fn update_transaction(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<LedgerInput>,
 ) -> laravel::Result<Json<serde_json::Value>> {
@@ -490,7 +492,7 @@ pub async fn summary(Authenticated(user): Authenticated<User>) -> laravel::Resul
 }
 
 pub async fn destroy(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Json<serde_json::Value>> {
     let record = Transaction::find(id).await?.or_abort(404)?;

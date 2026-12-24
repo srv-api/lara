@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 type Ticket = {
-    id: number;
+    id: string;
     name: string;
     ticket_code: string;
     zone_name?: string | null;

@@ -1,6 +1,37 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    for sql in [
+        "CREATE SEQUENCE IF NOT EXISTS personal_access_tokens_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS links_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS products_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS transactions_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS applications_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS allowed_domains_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS webhook_configs_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS api_logs_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS ratings_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS payment_accounts_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS subscriptions_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS startups_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS startup_upvotes_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS community_posts_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS community_post_votes_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS community_comments_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS community_comment_votes_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS obs_overlays_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS tips_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS events_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS event_zones_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS event_registrations_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS user_kycs_id_seq",
+        "CREATE SEQUENCE IF NOT EXISTS event_withdrawals_id_seq",
+    ] {
+        tx.query(laravel::db::sqlx::AssertSqlSafe(sql.to_owned()))
+            .statement()
+            .await?;
+    }
+
     tx.schema()
         .alter("users", |table| {
             table.string("Creator").nullable();
@@ -9,7 +40,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("whatsapp").nullable();
             table.string("role").length(30).default("user");
             table.string("referral_code").length(20).nullable().unique();
-            table.foreign_id("referred_by").nullable().references("users").null_on_delete();
+            table.string("referred_by").length(32).nullable(); table.foreign(["referred_by"]).references("users", ["id"]).null_on_delete();
             table.string("theme").length(50).default("classic");
             table.string("custom_bg_color").nullable();
             table.string("custom_btn_color").nullable();
@@ -20,9 +51,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("personal_access_tokens", |table| {
-            table.id();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('personal_access_tokens_id_seq')")).primary();
             table.string("tokenable_type");
-            table.big_integer("tokenable_id").unsigned();
+            table.string("tokenable_id").length(32);
             table.text("name");
             table.string("token").length(64).unique();
             table.text("abilities").nullable();
@@ -34,8 +65,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
     tx.schema()
         .create("links", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('links_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("title").length(100);
             table.string("slug").length(50).unique();
             table.text("url");
@@ -49,8 +80,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("products", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('products_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("name").length(150);
             table.decimal("price", 12, 2).default(0);
             table.text("description").nullable();
@@ -64,8 +95,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("transactions", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('transactions_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("type").length(20);
             table.string("title");
             table.string("category").nullable();
@@ -80,8 +111,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("applications", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('applications_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("name");
             table.string("slug").unique();
             table.string("website_url").nullable();
@@ -98,8 +129,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("allowed_domains", |table| {
-            table.id();
-            table.foreign_id("application_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('allowed_domains_id_seq')")).primary();
+            table.string("application_id").length(32); table.foreign(["application_id"]).references("applications", ["id"]).cascade_on_delete();
             table.string("domain");
             table.boolean("verified").default(false);
             table.string("verification_token").nullable();
@@ -112,8 +143,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("webhook_configs", |table| {
-            table.id();
-            table.foreign_id("application_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('webhook_configs_id_seq')")).primary();
+            table.string("application_id").length(32); table.foreign(["application_id"]).references("applications", ["id"]).cascade_on_delete();
             table.string("endpoint_url").nullable();
             table.string("secret").nullable();
             table.json("events").nullable();
@@ -124,8 +155,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("api_logs", |table| {
-            table.id();
-            table.foreign_id("application_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('api_logs_id_seq')")).primary();
+            table.string("application_id").length(32); table.foreign(["application_id"]).references("applications", ["id"]).cascade_on_delete();
             table.string("method").length(10);
             table.string("endpoint");
             table.small_integer("status_code").unsigned();
@@ -138,8 +169,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("ratings", |table| {
-            table.id();
-            table.foreign_id("application_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('ratings_id_seq')")).primary();
+            table.string("application_id").length(32); table.foreign(["application_id"]).references("applications", ["id"]).cascade_on_delete();
             table.string("reference_type").nullable();
             table.string("reference_id").nullable();
             table.string("external_user_id").nullable();
@@ -158,8 +189,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("payment_accounts", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('payment_accounts_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.enumeration("type", ["paypal", "bank"]);
             table.string("provider").nullable();
             table.string("account_identifier");
@@ -172,8 +203,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("subscriptions", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('subscriptions_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("plan_name").length(50).default("Business Plan");
             table.decimal("amount", 8, 2).default(9.99);
             table.string("currency").length(3).default("USD");
@@ -193,8 +224,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("startups", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('startups_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("name").length(150);
             table.string("slug").length(160).unique();
             table.string("tagline").length(255);
@@ -215,9 +246,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("startup_upvotes", |table| {
-            table.id();
-            table.foreign_id("startup_id").constrained().cascade_on_delete();
-            table.foreign_id("user_id").nullable().constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('startup_upvotes_id_seq')")).primary();
+            table.string("startup_id").length(32); table.foreign(["startup_id"]).references("startups", ["id"]).cascade_on_delete();
+            table.string("user_id").length(32).nullable(); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("ip_address").length(45).nullable();
             table.timestamps();
             table.unique(["startup_id", "user_id", "ip_address"]);
@@ -226,8 +257,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("community_posts", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('community_posts_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("title").length(255);
             table.string("slug").length(260).unique();
             table.text("body");
@@ -246,9 +277,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("community_post_votes", |table| {
-            table.id();
-            table.foreign_id("post_id").references("community_posts").cascade_on_delete();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('community_post_votes_id_seq')")).primary();
+            table.string("post_id").length(32); table.foreign(["post_id"]).references("community_posts", ["id"]).cascade_on_delete();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.tiny_integer("vote");
             table.timestamps();
             table.unique(["post_id", "user_id"]);
@@ -257,10 +288,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("community_comments", |table| {
-            table.id();
-            table.foreign_id("post_id").references("community_posts").cascade_on_delete();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
-            table.foreign_id("parent_id").nullable().references("community_comments").cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('community_comments_id_seq')")).primary();
+            table.string("post_id").length(32); table.foreign(["post_id"]).references("community_posts", ["id"]).cascade_on_delete();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
+            table.string("parent_id").length(32).nullable(); table.foreign(["parent_id"]).references("community_comments", ["id"]).cascade_on_delete();
             table.text("body");
             table.integer("score").default(1);
             table.integer("upvotes_count").unsigned().default(1);
@@ -272,9 +303,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("community_comment_votes", |table| {
-            table.id();
-            table.foreign_id("comment_id").references("community_comments").cascade_on_delete();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('community_comment_votes_id_seq')")).primary();
+            table.string("comment_id").length(32); table.foreign(["comment_id"]).references("community_comments", ["id"]).cascade_on_delete();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.tiny_integer("vote");
             table.timestamps();
             table.unique(["comment_id", "user_id"]);
@@ -283,8 +314,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("obs_overlays", |table| {
-            table.id();
-            table.foreign_id("user_id").unique().constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('obs_overlays_id_seq')")).primary();
+            table.string("user_id").length(32).unique(); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("token").length(64).unique();
             table.string("theme").length(30).default("dark");
             table.string("layout").length(30).default("card");
@@ -310,8 +341,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("tips", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('tips_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("order_id").length(64).unique();
             table.string("donor_name").length(100).default("Anonymous");
             table.string("donor_email").length(150).nullable();
@@ -338,8 +369,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("events", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('events_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("title").length(160);
             table.string("slug").length(180).unique();
             table.string("tagline").length(255);
@@ -384,8 +415,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("event_zones", |table| {
-            table.id();
-            table.foreign_id("event_id").references("events").cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('event_zones_id_seq')")).primary();
+            table.string("event_id").length(32); table.foreign(["event_id"]).references("events", ["id"]).cascade_on_delete();
             table.string("name").length(100);
             table.string("seating_type").length(30).default("seated");
             table.decimal("price", 12, 2).default(0);
@@ -404,10 +435,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("event_registrations", |table| {
-            table.id();
-            table.foreign_id("event_id").references("events").cascade_on_delete();
-            table.foreign_id("user_id").nullable().constrained().null_on_delete();
-            table.foreign_id("event_zone_id").nullable().references("event_zones").null_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('event_registrations_id_seq')")).primary();
+            table.string("event_id").length(32); table.foreign(["event_id"]).references("events", ["id"]).cascade_on_delete();
+            table.string("user_id").length(32).nullable(); table.foreign(["user_id"]).references("users", ["id"]).null_on_delete();
+            table.string("event_zone_id").length(32).nullable(); table.foreign(["event_zone_id"]).references("event_zones", ["id"]).null_on_delete();
             table.string("zone_name").length(100).nullable();
             table.integer("quantity").unsigned().default(1);
             table.decimal("unit_price", 12, 2).default(0);
@@ -437,8 +468,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("user_kycs", |table| {
-            table.id();
-            table.foreign_id("user_id").unique().constrained().cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('user_kycs_id_seq')")).primary();
+            table.string("user_id").length(32).unique(); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
             table.string("full_name");
             table.string("nik").unique();
             table.string("ktp_path");
@@ -448,7 +479,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.text("address").nullable();
             table.enumeration("status", ["pending", "approved", "rejected"]).default("pending").index();
             table.text("rejection_reason").nullable();
-            table.foreign_id("reviewed_by").nullable().references("users").null_on_delete();
+            table.string("reviewed_by").length(32).nullable(); table.foreign(["reviewed_by"]).references("users", ["id"]).null_on_delete();
             table.string("face_path").nullable();
             table.timestamp("submitted_at").nullable();
             table.timestamp("reviewed_at").nullable();
@@ -458,9 +489,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("event_withdrawals", |table| {
-            table.id();
-            table.foreign_id("user_id").constrained().cascade_on_delete();
-            table.foreign_id("event_id").references("events").cascade_on_delete();
+            table.string("id").length(32).default(db::raw!("generate_custom_id('event_withdrawals_id_seq')")).primary();
+            table.string("user_id").length(32); table.foreign(["user_id"]).references("users", ["id"]).cascade_on_delete();
+            table.string("event_id").length(32); table.foreign(["event_id"]).references("events", ["id"]).cascade_on_delete();
             table.big_integer("amount").unsigned();
             table.string("bank_provider").length(100);
             table.string("bank_account_identifier").length(50);

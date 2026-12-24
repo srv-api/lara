@@ -30,7 +30,7 @@ pub struct BuyerTicketsQuery {
 pub struct BuyerCheckPromoInput {
     #[validate(required, max_length(64))]
     pub code: String,
-    pub zone_id: Option<i64>,
+    pub zone_id: Option<String>,
     #[validate(min_value(1), max_value(20))]
     pub quantity: Option<i32>,
 }
@@ -45,7 +45,7 @@ pub struct BuyerOrderInput {
     pub gender: Option<String>,
     pub attendee_age: Option<i32>,
     pub jersey_size: Option<String>,
-    pub zone_id: Option<i64>,
+    pub zone_id: Option<String>,
     pub quantity: Option<i32>,
     pub agree_age: Option<bool>,
     pub promo_code: Option<String>,
@@ -99,26 +99,30 @@ async fn find_event_by_code_or_slug(code_or_slug: &str) -> laravel::Result<Event
         .or_abort(404)
 }
 
-async fn find_buyer_registration(user_id: i64, order_or_id: &str) -> laravel::Result<EventRegistration> {
+async fn find_buyer_registration(user_id: &str, order_or_id: &str) -> laravel::Result<EventRegistration> {
     let key = order_or_id.trim();
-    if let Ok(id) = key.parse::<i64>() {
-        if let Some(reg) = EventRegistration::query()
-            .filter(EventRegistration::id.eq(id) & EventRegistration::user_id.eq(Some(user_id)))
+    if !key.is_empty()
+        && let Some(reg) = EventRegistration::query()
+            .filter(EventRegistration::id.eq(key.to_owned()) & EventRegistration::user_id.eq(Some(user_id.to_owned())))
             .first()
             .await?
-        {
-            return Ok(reg);
-        }
+    {
+        return Ok(reg);
     }
     if let Some(reg) = EventRegistration::query()
-        .filter(EventRegistration::order_id.eq(Some(key.to_owned())) & EventRegistration::user_id.eq(Some(user_id)))
+        .filter(
+            EventRegistration::order_id.eq(Some(key.to_owned()))
+                & EventRegistration::user_id.eq(Some(user_id.to_owned())),
+        )
         .first()
         .await?
     {
         return Ok(reg);
     }
     EventRegistration::query()
-        .filter(EventRegistration::ticket_code.eq(key.to_owned()) & EventRegistration::user_id.eq(Some(user_id)))
+        .filter(
+            EventRegistration::ticket_code.eq(key.to_owned()) & EventRegistration::user_id.eq(Some(user_id.to_owned())),
+        )
         .first()
         .await?
         .or_abort(404)
@@ -208,14 +212,14 @@ pub async fn show_event(
     }
 
     let zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+        .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
         .order_by(EventZone::sort_order)
         .order_by(EventZone::price)
         .get()
         .await?;
 
     let allocations = EventJerseyAllocation::query()
-        .filter(EventJerseyAllocation::event_id.eq(event.id))
+        .filter(EventJerseyAllocation::event_id.eq(event.id.clone()))
         .get()
         .await?;
 
@@ -269,7 +273,7 @@ pub async fn show_event(
         .collect();
 
     let is_bookmarked = EventBookmark::query()
-        .filter(EventBookmark::user_id.eq(user.id) & EventBookmark::event_id.eq(event.id))
+        .filter(EventBookmark::user_id.eq(user.id.clone()) & EventBookmark::event_id.eq(event.id.clone()))
         .first()
         .await?
         .is_some();
@@ -338,7 +342,7 @@ pub async fn check_promo(
     let event = find_event_by_code_or_slug(&code).await?;
     let promo_code = input.code.trim();
     let Some(promo) = EventPromoCode::query()
-        .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(promo_code.to_owned()))
+        .filter(EventPromoCode::event_id.eq(event.id.clone()) & EventPromoCode::code.eq(promo_code.to_owned()))
         .first()
         .await?
     else {
@@ -359,7 +363,11 @@ pub async fn check_promo(
     let quantity = input.quantity.unwrap_or(1).max(1);
     let unit_price = if let Some(zone_id) = input.zone_id {
         EventZone::query()
-            .filter(EventZone::id.eq(zone_id) & EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+            .filter(
+                EventZone::id.eq(zone_id)
+                    & EventZone::event_id.eq(event.id.clone())
+                    & EventZone::is_active.eq(true),
+            )
             .first()
             .await?
             .map(|z| decimal_to_f64(&z.price))
@@ -471,7 +479,7 @@ pub async fn store_order(
     }
 
     let event_zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+        .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
         .get()
         .await?;
     if is_running_event(&event, &event_zones) && quantity > 1 {
@@ -569,7 +577,14 @@ pub async fn store_order(
         notes: input.notes,
     };
 
-    let registration = match reserve_event_registration_with_user(event.id, Some(user.id), &form, quantity).await? {
+    let registration = match reserve_event_registration_with_user(
+        &event.id,
+        Some(user.id.clone()),
+        &form,
+        quantity,
+    )
+    .await?
+    {
         Ok(reg) => reg,
         Err(message) => {
             return Ok(json_response(
@@ -584,7 +599,7 @@ pub async fn store_order(
 
     let total_value = decimal_to_f64(&registration.payable_amount);
     if total_value <= 0.0 {
-        let confirmed = confirm_paid_registration(registration.id, None).await?;
+        let confirmed = confirm_paid_registration(&registration.id, None).await?;
         return Ok(json_response(
             201,
             json!({
@@ -622,7 +637,7 @@ pub async fn store_order(
     {
         Ok(snap) => snap,
         Err(error) => {
-            fail_pending_registration(registration.id, "failed", json!({ "reason": "payment_gateway_error" })).await?;
+            fail_pending_registration(&registration.id, "failed", json!({ "reason": "payment_gateway_error" })).await?;
             return Err(error);
         }
     };
@@ -630,7 +645,7 @@ pub async fn store_order(
     let snap_token = snap["token"].as_str().map(str::to_owned);
     let snap_redirect_url = snap["redirect_url"].as_str().map(str::to_owned);
     if snap_token.is_none() && snap_redirect_url.is_none() {
-        fail_pending_registration(registration.id, "failed", json!({ "reason": "empty_gateway_response" })).await?;
+        fail_pending_registration(&registration.id, "failed", json!({ "reason": "empty_gateway_response" })).await?;
         return Err(laravel::abort(502));
     }
 
@@ -671,23 +686,23 @@ pub async fn index_tickets(
     Query(query): Query<BuyerTicketsQuery>,
 ) -> laravel::Result<Json<Value>> {
     let registrations = EventRegistration::query()
-        .filter(EventRegistration::user_id.eq(Some(user.id)))
+        .filter(EventRegistration::user_id.eq(Some(user.id.clone())))
         .order_by(EventRegistration::id.desc())
         .get()
         .await?;
 
-    let event_ids: Vec<i64> = registrations
+    let event_ids: Vec<String> = registrations
         .iter()
-        .map(|r| r.event_id)
+        .map(|r| r.event_id.clone())
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
 
-    let mut events_by_id: HashMap<i64, Event> = HashMap::new();
+    let mut events_by_id: HashMap<String, Event> = HashMap::new();
     if !event_ids.is_empty() {
         let events = Event::query().filter(Event::id.is_in(event_ids)).get().await?;
         for ev in events {
-            events_by_id.insert(ev.id, ev);
+            events_by_id.insert(ev.id.clone(), ev);
         }
     }
 
@@ -733,8 +748,8 @@ pub async fn show_ticket(
     Authenticated(user): Authenticated<User>,
     Params(order_or_id): Params<String>,
 ) -> laravel::Result<Json<Value>> {
-    let reg = find_buyer_registration(user.id, &order_or_id).await?;
-    let event = Event::find(reg.event_id).await?;
+    let reg = find_buyer_registration(&user.id, &order_or_id).await?;
+    let event = Event::find(&reg.event_id).await?;
 
     Ok(Json(json!({
         "success": true,
@@ -746,20 +761,20 @@ pub async fn refresh_payment(
     Authenticated(user): Authenticated<User>,
     Params(order_or_id): Params<String>,
 ) -> laravel::Result<Json<Value>> {
-    let mut reg = find_buyer_registration(user.id, &order_or_id).await?;
+    let mut reg = find_buyer_registration(&user.id, &order_or_id).await?;
     if reg.payment_status == "pending"
         && let Some(order_id) = reg.order_id.clone()
         && let Some(payload) = fetch_transaction_status(&order_id).await?
     {
         let expected_amount = decimal_to_f64(&reg.payable_amount);
         if is_settlement_payload(&payload, expected_amount) {
-            reg = confirm_paid_registration(reg.id, Some(payload)).await?;
+            reg = confirm_paid_registration(&reg.id, Some(payload)).await?;
         } else if let Some(failed) = is_failed_payload(&payload) {
-            reg = fail_pending_registration(reg.id, failed, payload).await?;
+            reg = fail_pending_registration(&reg.id, failed, payload).await?;
         }
     }
 
-    let event = Event::find(reg.event_id).await?;
+    let event = Event::find(&reg.event_id).await?;
     Ok(Json(json!({
         "success": true,
         "ticket": serialize_registration(&reg, event.as_ref()),
@@ -770,7 +785,7 @@ pub async fn cancel_order(
     Authenticated(user): Authenticated<User>,
     Params(order_or_id): Params<String>,
 ) -> laravel::Result<Response> {
-    let reg = find_buyer_registration(user.id, &order_or_id).await?;
+    let reg = find_buyer_registration(&user.id, &order_or_id).await?;
     if reg.payment_status != "pending" || reg.status != "pending" {
         return Ok(json_response(
             422,
@@ -782,12 +797,12 @@ pub async fn cancel_order(
     }
 
     let updated = fail_pending_registration(
-        reg.id,
+        &reg.id,
         "cancelled",
         json!({ "reason": "cancelled_by_buyer" }),
     )
     .await?;
-    let event = Event::find(updated.event_id).await?;
+    let event = Event::find(&updated.event_id).await?;
 
     Ok(json_response(
         200,
@@ -800,17 +815,17 @@ pub async fn cancel_order(
 
 pub async fn index_bookmarks(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
     let bookmarks = EventBookmark::query()
-        .filter(EventBookmark::user_id.eq(user.id))
+        .filter(EventBookmark::user_id.eq(user.id.clone()))
         .order_by(EventBookmark::id.desc())
         .get()
         .await?;
 
-    let event_ids: Vec<i64> = bookmarks.iter().map(|b| b.event_id).collect();
-    let mut events_by_id: HashMap<i64, Event> = HashMap::new();
+    let event_ids: Vec<String> = bookmarks.iter().map(|b| b.event_id.clone()).collect();
+    let mut events_by_id: HashMap<String, Event> = HashMap::new();
     if !event_ids.is_empty() {
         let events = Event::query().filter(Event::id.is_in(event_ids)).get().await?;
         for ev in events {
-            events_by_id.insert(ev.id, ev);
+            events_by_id.insert(ev.id.clone(), ev);
         }
     }
 
@@ -843,14 +858,15 @@ pub async fn store_bookmark(
     }
 
     let existing = EventBookmark::query()
-        .filter(EventBookmark::user_id.eq(user.id) & EventBookmark::event_id.eq(event.id))
+        .filter(EventBookmark::user_id.eq(user.id.clone()) & EventBookmark::event_id.eq(event.id.clone()))
         .first()
         .await?;
 
     if existing.is_none() {
         create!(EventBookmark {
-            user_id: user.id,
-            event_id: event.id,
+            id: crate::support::ids::next_id("event_bookmarks").await?,
+            user_id: user.id.clone(),
+            event_id: event.id.clone(),
         })
         .await?;
     }
@@ -869,7 +885,7 @@ pub async fn destroy_bookmark(
 ) -> laravel::Result<Json<Value>> {
     let event = find_event_by_code_or_slug(&code).await?;
     if let Some(bookmark) = EventBookmark::query()
-        .filter(EventBookmark::user_id.eq(user.id) & EventBookmark::event_id.eq(event.id))
+        .filter(EventBookmark::user_id.eq(user.id.clone()) & EventBookmark::event_id.eq(event.id.clone()))
         .first()
         .await?
     {

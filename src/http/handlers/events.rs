@@ -69,7 +69,7 @@ pub fn age_restriction_options() -> Vec<AgeOption> {
 
 #[derive(Deserialize, Serialize, Clone)]
 pub struct ZoneInput {
-    pub id: Option<i64>,
+    pub id: Option<String>,
     pub name: String,
     pub seating_type: Option<String>,
     pub price: Option<f64>,
@@ -188,7 +188,7 @@ pub struct RegistrationForm {
     pub attendee_age: Option<i32>,
     #[validate(max_length(5))]
     pub jersey_size: Option<String>,
-    pub zone_id: Option<i64>,
+    pub zone_id: Option<String>,
     #[validate(min_value(1), max_value(20))]
     pub quantity: Option<i32>,
     pub agree_age: Option<bool>,
@@ -253,7 +253,7 @@ async fn has_approved_kyc(user: &User) -> laravel::Result<bool> {
         return Ok(true);
     }
     Ok(UserKyc::query()
-        .filter(UserKyc::user_id.eq(user.id) & UserKyc::status.eq("approved"))
+        .filter(UserKyc::user_id.eq(user.id.clone()) & UserKyc::status.eq("approved"))
         .first()
         .await?
         .is_some())
@@ -580,12 +580,12 @@ pub(crate) fn ts_is_after_now(ts: &Timestamp) -> bool {
     ts >= &laravel::now().timestamp()
 }
 
-fn pending_session_key(event_id: i64) -> String {
+fn pending_session_key(event_id: &str) -> String {
     format!("pending_event_order_{event_id}")
 }
 
 async fn reserve_event_registration(
-    event_id: i64,
+    event_id: &str,
     form: &RegistrationForm,
     quantity: i32,
 ) -> laravel::Result<Result<EventRegistration, String>> {
@@ -593,14 +593,15 @@ async fn reserve_event_registration(
 }
 
 pub(crate) async fn reserve_event_registration_with_user(
-    event_id: i64,
-    user_id: Option<i64>,
+    event_id: &str,
+    user_id: Option<String>,
     form: &RegistrationForm,
     quantity: i32,
 ) -> laravel::Result<Result<EventRegistration, String>> {
+    let event_id = event_id.to_owned();
     db::transaction(async |_| {
         let mut event = Event::query()
-            .filter(Event::id.eq(event_id))
+            .filter(Event::id.eq(event_id.clone()))
             .lock_for_update()
             .first()
             .await?
@@ -665,7 +666,7 @@ pub(crate) async fn reserve_event_registration_with_user(
                     .and_then(|raw| serde_json::from_str(raw).ok())
                     .unwrap_or_default();
                 let allocations = EventJerseyAllocation::query()
-                    .filter(EventJerseyAllocation::event_id.eq(event.id))
+                    .filter(EventJerseyAllocation::event_id.eq(event.id.clone()))
                     .lock_for_update()
                     .get()
                     .await?;
@@ -712,7 +713,7 @@ pub(crate) async fn reserve_event_registration_with_user(
         }
 
         if let Some(existing) = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::email.eq(form.email.clone()))
+            .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::email.eq(form.email.clone()))
             .lock_for_update()
             .first()
             .await?
@@ -755,7 +756,7 @@ pub(crate) async fn reserve_event_registration_with_user(
             }
             for nik in &incoming_niks {
                 let exists = EventRegistrationNik::query()
-                    .filter(EventRegistrationNik::event_id.eq(event.id) & EventRegistrationNik::nik.eq(nik.clone()))
+                    .filter(EventRegistrationNik::event_id.eq(event.id.clone()) & EventRegistrationNik::nik.eq(nik.clone()))
                     .first()
                     .await?
                     .is_some();
@@ -768,7 +769,7 @@ pub(crate) async fn reserve_event_registration_with_user(
         }
 
         let mut zones = EventZone::query()
-            .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+            .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
             .order_by(EventZone::price)
             .lock_for_update()
             .get()
@@ -779,7 +780,7 @@ pub(crate) async fn reserve_event_registration_with_user(
             }
             None
         } else {
-            let index = match form.zone_id {
+            let index = match form.zone_id.as_deref() {
                 Some(zone_id) => zones.iter().position(|zone| zone.id == zone_id),
                 None => Some(0),
             };
@@ -826,10 +827,10 @@ pub(crate) async fn reserve_event_registration_with_user(
             .unwrap_or_else(|| event.ticket_price.clone());
         let subtotal = unit_price.to_string().parse::<f64>().unwrap_or_default() * f64::from(quantity);
         let mut total_value = subtotal;
-        let mut used_promo_id: Option<i64> = None;
+        let mut used_promo_id: Option<String> = None;
         if let Some(promo_input) = form.promo_code.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let Some(mut promo) = EventPromoCode::query()
-                .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(promo_input.to_owned()))
+                .filter(EventPromoCode::event_id.eq(event.id.clone()) & EventPromoCode::code.eq(promo_input.to_owned()))
                 .lock_for_update()
                 .first()
                 .await?
@@ -840,7 +841,7 @@ pub(crate) async fn reserve_event_registration_with_user(
                 return Ok(Err("Kode promo ini sudah pernah digunakan.".to_owned()));
             }
             total_value = compute_promo_total(subtotal, &promo.discount_type, &promo.discount_value);
-            used_promo_id = Some(promo.id);
+            used_promo_id = Some(promo.id.clone());
             update!(promo {
                 attendee_name: Some(form.name.clone()),
                 attendee_phone: form.phone.clone(),
@@ -876,9 +877,10 @@ pub(crate) async fn reserve_event_registration_with_user(
         let ticket_codes = Some(serde_json::to_string(&ticket_codes_list)?);
 
         let registration = create!(EventRegistration {
-            event_id: event.id,
+            id: crate::support::ids::next_id("event_registrations").await?,
+            event_id: event.id.clone(),
             user_id,
-            event_zone_id: selected_zone.as_ref().map(|zone| zone.id),
+            event_zone_id: selected_zone.as_ref().map(|zone| zone.id.clone()),
             promo_code_id: used_promo_id,
             zone_name: selected_zone.as_ref().map(|zone| zone.name.clone()),
             name: form.name.clone(),
@@ -922,8 +924,9 @@ pub(crate) async fn reserve_event_registration_with_user(
 
         for nik in incoming_niks {
             create!(EventRegistrationNik {
-                event_id: event.id,
-                registration_id: registration.id,
+                id: crate::support::ids::next_id("event_registration_niks").await?,
+                event_id: event.id.clone(),
+                registration_id: registration.id.clone(),
                 nik,
             })
             .await?;
@@ -931,7 +934,7 @@ pub(crate) async fn reserve_event_registration_with_user(
 
         for (size, need) in requested_sizes {
             if let Some(mut existing) = EventJerseyAllocation::query()
-                .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq(size.clone()))
+                .filter(EventJerseyAllocation::event_id.eq(event.id.clone()) & EventJerseyAllocation::size.eq(size.clone()))
                 .lock_for_update()
                 .first()
                 .await?
@@ -943,7 +946,8 @@ pub(crate) async fn reserve_event_registration_with_user(
                 update!(existing { allocated_count }).await?;
             } else {
                 create!(EventJerseyAllocation {
-                    event_id: event.id,
+                    id: crate::support::ids::next_id("event_jersey_allocations").await?,
+                    event_id: event.id.clone(),
                     size,
                     allocated_count: need,
                 })
@@ -981,7 +985,7 @@ pub async fn index(Query(query): Query<EventsIndexQuery>) -> laravel::Result<Pag
     let mut zones_map = serde_json::Map::new();
     for ev in &events {
         let zones = EventZone::query()
-            .filter(EventZone::event_id.eq(ev.id) & EventZone::is_active.eq(true))
+            .filter(EventZone::event_id.eq(ev.id.clone()) & EventZone::is_active.eq(true))
             .order_by(EventZone::price)
             .get()
             .await?;
@@ -1047,24 +1051,24 @@ pub async fn search_suggestions(
 
 pub async fn my_events(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let mut events = Event::query()
-        .filter(Event::user_id.eq(user.id))
+        .filter(Event::user_id.eq(user.id.clone()))
         .order_by(Event::created_at.desc())
         .get()
         .await?;
     let mut event_roles = serde_json::Map::new();
     for event in &events {
-        event_roles.insert(event.id.to_string(), json!("owner"));
+        event_roles.insert(event.id.clone(), json!("owner"));
     }
     let memberships = crate::models::EventMember::query()
-        .filter(crate::models::EventMember::user_id.eq(user.id))
+        .filter(crate::models::EventMember::user_id.eq(user.id.clone()))
         .get()
         .await?;
     for membership in memberships {
-        if event_roles.contains_key(&membership.event_id.to_string()) {
+        if event_roles.contains_key(&membership.event_id) {
             continue;
         }
-        if let Some(event) = Event::find(membership.event_id).await? {
-            event_roles.insert(event.id.to_string(), json!(membership.role));
+        if let Some(event) = Event::find(&membership.event_id).await? {
+            event_roles.insert(event.id.clone(), json!(membership.role));
             events.push(event);
         }
     }
@@ -1084,7 +1088,7 @@ pub async fn my_events(Authenticated(user): Authenticated<User>) -> laravel::Res
             continue;
         }
         let all_regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()))
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
@@ -1106,7 +1110,7 @@ pub async fn my_events(Authenticated(user): Authenticated<User>) -> laravel::Res
             }));
         }
         let regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id) & EventRegistration::status.eq("confirmed"))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()) & EventRegistration::status.eq("confirmed"))
             .get()
             .await?;
         let rev: f64 = regs
@@ -1299,7 +1303,8 @@ pub async fn store_event(
 
     db::transaction(async |_| {
         let created = create!(Event {
-            user_id: user.id,
+            id: crate::support::ids::next_id("events").await?,
+            user_id: user.id.clone(),
             public_code,
             title: form.title,
             slug,
@@ -1366,7 +1371,8 @@ pub async fn store_event(
                 .unwrap_or("#E11D48")
                 .to_owned();
             create!(EventZone {
-                event_id: created.id,
+                id: crate::support::ids::next_id("event_zones").await?,
+                event_id: created.id.clone(),
                 name: z.name.trim().to_owned(),
                 seating_type: z_seating,
                 price: z_price,
@@ -1398,7 +1404,7 @@ pub async fn edit_page(
         .or_abort(404)?;
     event_access::authorize_event_edit(&event, &user).await?;
     let zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+        .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
         .order_by(EventZone::id)
         .get()
         .await?;
@@ -1508,9 +1514,9 @@ pub async fn update_event(
     };
 
     db::transaction(async |_| {
-        let event_id = event.id;
+        let event_id = event.id.clone();
         let locked_event = Event::query()
-            .filter(Event::id.eq(event_id))
+            .filter(Event::id.eq(event_id.clone()))
             .lock_for_update()
             .first()
             .await?
@@ -1521,12 +1527,12 @@ pub async fn update_event(
         }
 
         let existing_zones = EventZone::query()
-            .filter(EventZone::event_id.eq(event_id))
+            .filter(EventZone::event_id.eq(event_id.clone()))
             .lock_for_update()
             .get()
             .await?;
         for incoming in &zones {
-            if let (Some(id), Some(capacity)) = (incoming.id, incoming.capacity) {
+            if let (Some(id), Some(capacity)) = (incoming.id.as_deref(), incoming.capacity) {
                 if let Some(existing) = existing_zones.iter().find(|zone| zone.id == id) {
                     let seats_in_use = i64::from(existing.registered_count) + i64::from(existing.reserved_count);
                     if existing.event_id == event_id && i64::from(capacity) < seats_in_use {
@@ -1585,7 +1591,7 @@ pub async fn update_event(
         })
         .await?;
 
-        let incoming_ids: Vec<i64> = zones.iter().filter_map(|z| z.id).collect();
+        let incoming_ids: Vec<String> = zones.iter().filter_map(|z| z.id.clone()).collect();
         for mut old in existing_zones {
             if !incoming_ids.contains(&old.id) {
                 if old.registered_count == 0 && old.reserved_count == 0 {
@@ -1612,7 +1618,7 @@ pub async fn update_event(
                 .unwrap_or("#E11D48")
                 .to_owned();
             if let Some(id) = z.id {
-                if let Some(mut existing) = EventZone::find(id).await? {
+                if let Some(mut existing) = EventZone::find(&id).await? {
                     if existing.event_id == event_id {
                         update!(existing {
                             name: z.name.trim().to_owned(),
@@ -1632,7 +1638,8 @@ pub async fn update_event(
                 }
             }
             create!(EventZone {
-                event_id,
+                id: crate::support::ids::next_id("event_zones").await?,
+                event_id: event_id.clone(),
                 name: z.name.trim().to_owned(),
                 seating_type: z_seating,
                 price: z_price,
@@ -1688,8 +1695,8 @@ pub struct PublicEventParams {
     slug: String,
 }
 
-fn record_event_view(event_id: i64) {
-    static VIEW_COUNTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<i64, i32>>> =
+fn record_event_view(event_id: &str) {
+    static VIEW_COUNTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, i32>>> =
         std::sync::OnceLock::new();
     static FLUSH_SCHEDULED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1699,14 +1706,14 @@ fn record_event_view(event_id: i64) {
 
     let map = VIEW_COUNTS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     if let Ok(mut guard) = map.lock() {
-        *guard.entry(event_id).or_insert(0) += 1;
+        *guard.entry(event_id.to_owned()).or_insert(0) += 1;
     }
 
     if !FLUSH_SCHEDULED.swap(true, std::sync::atomic::Ordering::AcqRel) {
         laravel::task::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             FLUSH_SCHEDULED.store(false, std::sync::atomic::Ordering::Release);
-            let drained: Vec<(i64, i32)> = map
+            let drained: Vec<(String, i32)> = map
                 .lock()
                 .map(|mut guard| guard.drain().collect())
                 .unwrap_or_default();
@@ -1745,19 +1752,19 @@ pub async fn show_by_code(
     }
 
     if !has_dashboard_access {
-        record_event_view(event.id);
+        record_event_view(&event.id);
     }
 
     let (zones_res, creator_res, allocations_res) = tokio::join!(
         EventZone::query()
-            .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+            .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
             .order_by(EventZone::price)
             .get(),
-        User::find(event.user_id),
+        User::find(&event.user_id),
         async {
             if event.jersey_size_selection_enabled {
                 EventJerseyAllocation::query()
-                    .filter(EventJerseyAllocation::event_id.eq(event.id))
+                    .filter(EventJerseyAllocation::event_id.eq(event.id.clone()))
                     .get()
                     .await
             } else {
@@ -1768,7 +1775,7 @@ pub async fn show_by_code(
     let zones = zones_res?;
     let creator = creator_res?;
     let allocations = allocations_res?;
-    let session_key = pending_session_key(event.id);
+    let session_key = pending_session_key(&event.id);
     if query.new_order == "1" {
         if let Ok(session) = request.session() {
             session.forget(&session_key);
@@ -1778,7 +1785,7 @@ pub async fn show_by_code(
     let pending_order = if let Some(order_id) = request.session().ok().and_then(|s| s.get::<String>(&session_key)) {
         EventRegistration::query()
             .filter(
-                EventRegistration::event_id.eq(event.id)
+                EventRegistration::event_id.eq(event.id.clone())
                     & EventRegistration::order_id.eq(order_id)
                     & EventRegistration::payment_status.eq("pending"),
             )
@@ -1879,7 +1886,7 @@ pub async fn store_registration(
     }
     let quantity = form.quantity.unwrap_or(1);
     let event_zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id) & EventZone::is_active.eq(true))
+        .filter(EventZone::event_id.eq(event.id.clone()) & EventZone::is_active.eq(true))
         .get()
         .await?;
     let is_running_event = event.bib_enabled
@@ -2036,7 +2043,7 @@ pub async fn store_registration(
         }
     }
 
-    let registration = match reserve_event_registration(event.id, &form, quantity).await? {
+    let registration = match reserve_event_registration(&event.id, &form, quantity).await? {
         Ok(registration) => registration,
         Err(message) => {
             inertia::flash("error", message)?;
@@ -2049,8 +2056,8 @@ pub async fn store_registration(
         .parse::<f64>()
         .unwrap_or_default();
     if total_value <= 0.0 {
-        let confirmed = confirm_paid_registration(registration.id, None).await?;
-        session.forget(&pending_session_key(event.id));
+        let confirmed = confirm_paid_registration(&registration.id, None).await?;
+        session.forget(&pending_session_key(&event.id));
         let bibs = code_list(confirmed.bib_numbers.as_deref());
         let bib_note = if bibs.is_empty() {
             String::new()
@@ -2098,7 +2105,7 @@ pub async fn store_registration(
     {
         Ok(snap) => snap,
         Err(error) => {
-            fail_pending_registration(registration.id, "failed", json!({ "reason": "payment_gateway_error" })).await?;
+            fail_pending_registration(&registration.id, "failed", json!({ "reason": "payment_gateway_error" })).await?;
             return Err(error);
         }
     };
@@ -2106,7 +2113,7 @@ pub async fn store_registration(
     let snap_token = snap["token"].as_str().map(str::to_owned);
     let snap_redirect_url = snap["redirect_url"].as_str().map(str::to_owned);
     if snap_token.is_none() && snap_redirect_url.is_none() {
-        fail_pending_registration(registration.id, "failed", json!({ "reason": "empty_gateway_response" })).await?;
+        fail_pending_registration(&registration.id, "failed", json!({ "reason": "empty_gateway_response" })).await?;
         return Err(laravel::abort(502));
     }
     let mut registration = registration;
@@ -2124,7 +2131,7 @@ pub async fn store_registration(
     )
     .await;
 
-    session.put(&pending_session_key(event.id), order_id);
+    session.put(&pending_session_key(&event.id), order_id);
 
     inertia::flash(
         "status",
@@ -2149,7 +2156,7 @@ pub async fn attendees(
     let can_view_financials = role == "owner" || role == event_access::EVENT_MANAGER;
 
     let mut registrations = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()))
         .order_by(EventRegistration::created_at.desc())
         .get()
         .await?;
@@ -2324,7 +2331,7 @@ pub async fn check_in_station(
     event_access::authorize_attendees(&event, &user).await?;
 
     let registrations = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()))
         .order_by(EventRegistration::created_at.desc())
         .get()
         .await?;
@@ -2385,7 +2392,7 @@ pub async fn check_in_station(
 }
 
 pub async fn check_in(
-    Params((slug, id)): Params<(String, i64)>,
+    Params((slug, id)): Params<(String, String)>,
     Query(query): Query<CheckInQuery>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
@@ -2619,7 +2626,7 @@ pub async fn check_promo(
         .or_abort(404)?;
     let code = form.code.trim();
     let Some(promo) = EventPromoCode::query()
-        .filter(EventPromoCode::event_id.eq(event.id) & EventPromoCode::code.eq(code.to_owned()))
+        .filter(EventPromoCode::event_id.eq(event.id.clone()) & EventPromoCode::code.eq(code.to_owned()))
         .first()
         .await?
     else {

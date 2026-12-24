@@ -194,12 +194,13 @@ pub fn is_failed_payload(payload: &Value) -> Option<&'static str> {
 /// increments `event.registrations_count` and `zone.registered_count`,
 /// and emails the attendee's e-ticket confirmation.
 pub async fn confirm_paid_registration(
-    registration_id: i64,
+    registration_id: &str,
     payload: Option<Value>,
 ) -> laravel::Result<EventRegistration> {
+    let registration_id = registration_id.to_owned();
     let (updated_reg, event_opt, newly_confirmed) = db::transaction(async |_| {
         let registration_event_id = EventRegistration::query()
-            .filter(EventRegistration::id.eq(registration_id))
+            .filter(EventRegistration::id.eq(registration_id.clone()))
             .first()
             .await?
             .or_abort(404)?
@@ -211,7 +212,7 @@ pub async fn confirm_paid_registration(
             .await?
             .or_abort(404)?;
         let mut reg = EventRegistration::query()
-            .filter(EventRegistration::id.eq(registration_id))
+            .filter(EventRegistration::id.eq(registration_id.clone()))
             .lock_for_update()
             .first()
             .await?
@@ -234,9 +235,9 @@ pub async fn confirm_paid_registration(
             .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
             .filter(|v| !v.is_empty());
 
-        if let Some(zone_id) = reg.event_zone_id {
+        if let Some(ref zone_id) = reg.event_zone_id {
             if let Some(mut zone) = EventZone::query()
-                .filter(EventZone::id.eq(zone_id))
+                .filter(EventZone::id.eq(zone_id.clone()))
                 .lock_for_update()
                 .first()
                 .await?
@@ -383,13 +384,14 @@ fn allocate_bib_numbers(event: &Event, zone: Option<&EventZone>, quantity: i32) 
 }
 
 pub async fn fail_pending_registration(
-    registration_id: i64,
+    registration_id: &str,
     status: &str,
     payload: Value,
 ) -> laravel::Result<EventRegistration> {
+    let registration_id = registration_id.to_owned();
     db::transaction(async |_| {
         let registration_event_id = EventRegistration::query()
-            .filter(EventRegistration::id.eq(registration_id))
+            .filter(EventRegistration::id.eq(registration_id.clone()))
             .first()
             .await?
             .or_abort(404)?
@@ -401,7 +403,7 @@ pub async fn fail_pending_registration(
             .await?
             .or_abort(404)?;
         let mut registration = EventRegistration::query()
-            .filter(EventRegistration::id.eq(registration_id))
+            .filter(EventRegistration::id.eq(registration_id.clone()))
             .lock_for_update()
             .first()
             .await?
@@ -412,9 +414,9 @@ pub async fn fail_pending_registration(
 
         let qty = registration.quantity.max(1);
 
-        if let Some(zone_id) = registration.event_zone_id {
+        if let Some(ref zone_id) = registration.event_zone_id {
             if let Some(mut zone) = EventZone::query()
-                .filter(EventZone::id.eq(zone_id))
+                .filter(EventZone::id.eq(zone_id.clone()))
                 .lock_for_update()
                 .first()
                 .await?
@@ -431,9 +433,9 @@ pub async fn fail_pending_registration(
         })
         .await?;
 
-        if let Some(promo_id) = registration.promo_code_id {
+        if let Some(ref promo_id) = registration.promo_code_id {
             if let Some(mut promo) = EventPromoCode::query()
-                .filter(EventPromoCode::id.eq(promo_id))
+                .filter(EventPromoCode::id.eq(promo_id.clone()))
                 .lock_for_update()
                 .first()
                 .await?
@@ -448,7 +450,7 @@ pub async fn fail_pending_registration(
         }
 
         let nik_rows = EventRegistrationNik::query()
-            .filter(EventRegistrationNik::registration_id.eq(registration.id))
+            .filter(EventRegistrationNik::registration_id.eq(registration.id.clone()))
             .get()
             .await?;
         for nik_row in nik_rows {
@@ -482,7 +484,7 @@ pub async fn fail_pending_registration(
         }
         for (size, count) in jersey_counts {
             if let Some(mut allocation) = EventJerseyAllocation::query()
-                .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq(size))
+                .filter(EventJerseyAllocation::event_id.eq(event.id.clone()) & EventJerseyAllocation::size.eq(size))
                 .lock_for_update()
                 .first()
                 .await?
@@ -528,7 +530,7 @@ pub async fn release_stale_pending_registrations() -> laravel::Result<usize> {
     for reg in pending {
         let is_past_expiry = reg.created_at <= expire_cutoff;
         let Some(order_id) = reg.order_id.as_deref() else {
-            let _ = fail_pending_registration(reg.id, "expired", json!({ "reason": "stale_pending_no_order" })).await?;
+            let _ = fail_pending_registration(&reg.id, "expired", json!({ "reason": "stale_pending_no_order" })).await?;
             released += 1;
             continue;
         };
@@ -536,16 +538,16 @@ pub async fn release_stale_pending_registrations() -> laravel::Result<usize> {
         let expected_amount = reg.payable_amount.to_string().parse::<f64>().unwrap_or_default();
         if let Some(payload) = fetch_transaction_status(order_id).await? {
             if is_settlement_payload(&payload, expected_amount) {
-                let _ = confirm_paid_registration(reg.id, Some(payload)).await?;
+                let _ = confirm_paid_registration(&reg.id, Some(payload)).await?;
             } else if let Some(failed) = is_failed_payload(&payload) {
-                let _ = fail_pending_registration(reg.id, failed, payload).await?;
+                let _ = fail_pending_registration(&reg.id, failed, payload).await?;
                 released += 1;
             } else if is_past_expiry {
-                let _ = fail_pending_registration(reg.id, "expired", payload).await?;
+                let _ = fail_pending_registration(&reg.id, "expired", payload).await?;
                 released += 1;
             }
         } else if is_past_expiry {
-            let _ = fail_pending_registration(reg.id, "expired", json!({ "reason": "stale_pending_timeout" })).await?;
+            let _ = fail_pending_registration(&reg.id, "expired", json!({ "reason": "stale_pending_timeout" })).await?;
             released += 1;
         }
     }

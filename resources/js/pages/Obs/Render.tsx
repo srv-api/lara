@@ -22,7 +22,7 @@ type Overlay = {
     media_share_types: string[];
 };
 type Creator = { name: string; bio: string | null; profile_url: string; tip_url: string; short_url: string };
-type OverlayLink = { id: number; title: string; url: string; slug: string };
+type OverlayLink = { id: string; title: string; url: string; slug: string };
 type Alert = {
     id: string;
     donor_name: string;

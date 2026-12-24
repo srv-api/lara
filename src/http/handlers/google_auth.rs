@@ -65,6 +65,7 @@ pub async fn login(google: Section<Google>, Valid(form): Valid<GoogleCredential>
         let random_password = laravel::str::uuid().to_string();
         let referral_code = generate_referral_code();
         create!(User {
+            id: crate::support::ids::next_id("users").await?,
             name,
             email,
             password: random_password.as_str(),

@@ -7,7 +7,7 @@ use crate::models::{Event, EventCategory, EventZone};
 
 #[derive(Serialize)]
 pub struct LandingEventCard {
-    pub id: i64,
+    pub id: String,
     pub public_code: String,
     pub slug: String,
     pub title: String,
@@ -50,7 +50,7 @@ async fn fetch_landing_data() -> laravel::Result<(Vec<LandingEventCard>, Vec<Str
     let mut cards = Vec::with_capacity(events.len());
     for ev in events {
         let zones = EventZone::query()
-            .filter(EventZone::event_id.eq(ev.id))
+            .filter(EventZone::event_id.eq(ev.id.clone()))
             .order_by(EventZone::price)
             .get()
             .await?;

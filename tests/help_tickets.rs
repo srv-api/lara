@@ -22,7 +22,7 @@ async fn authenticated_user_can_create_and_view_support_ticket(app: Application)
     response.assert_redirect();
 
     let ticket = HelpRequest::query()
-        .filter(HelpRequest::user_id.eq(user.id))
+        .filter(HelpRequest::user_id.eq(user.id.clone()))
         .first()
         .await?
         .expect("ticket should be created");
@@ -109,7 +109,8 @@ async fn other_user_cannot_access_private_ticket(app: Application) -> laravel::R
     let stranger = User::factory().create().await?;
 
     let ticket = create!(HelpRequest {
-        user_id: Some(owner.id),
+        id: app::support::ids::next_id("help_requests").await?,
+        user_id: Some(owner.id.clone()),
         ticket_code: Some("TCK-PRIV0001".to_owned()),
         access_token: Some("secret-token-123".to_owned()),
         subject: "Masalah akun",
@@ -138,6 +139,7 @@ async fn other_user_cannot_access_private_ticket(app: Application) -> laravel::R
 async fn superadmin_can_manage_and_reply_to_tickets(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
     let admin = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "Support Admin",
         email: "admin@petcah.local",
         password: "password",
@@ -148,7 +150,8 @@ async fn superadmin_can_manage_and_reply_to_tickets(app: Application) -> laravel
     let mail = mail::fake();
 
     let ticket = create!(HelpRequest {
-        user_id: Some(owner.id),
+        id: app::support::ids::next_id("help_requests").await?,
+        user_id: Some(owner.id.clone()),
         ticket_code: Some("TCK-ADM00001".to_owned()),
         access_token: Some("admin-test-token".to_owned()),
         subject: "Pencairan dana event",
@@ -178,7 +181,7 @@ async fn superadmin_can_manage_and_reply_to_tickets(app: Application) -> laravel
         .await
         .assert_redirect();
 
-    let updated = HelpRequest::find_or_fail(ticket.id).await?;
+    let updated = HelpRequest::find_or_fail(&ticket.id).await?;
     assert_eq!(updated.status, "answered");
 
     app.assert_database_has(

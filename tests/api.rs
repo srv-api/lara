@@ -35,6 +35,7 @@ async fn midtrans_webhook_confirms_paid_event_idempotently(app: Application) -> 
     let mail_fake = mail::fake();
 
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "kreatoruji",
         email: "kreator@test.local",
         password: "password",
@@ -44,6 +45,7 @@ async fn midtrans_webhook_confirms_paid_event_idempotently(app: Application) -> 
     let price: Decimal = "150000.00".parse().unwrap();
     let total: Decimal = "300000.00".parse().unwrap();
     let event = create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: creator.id,
         public_code: "58142",
         title: "Konser Uji",
@@ -61,7 +63,8 @@ async fn midtrans_webhook_confirms_paid_event_idempotently(app: Application) -> 
     .await?;
 
     let zone = create!(EventZone {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_zones").await?,
+        event_id: event.id.clone(),
         name: "VIP",
         seating_type: "numbered",
         price: price.clone(),
@@ -74,8 +77,9 @@ async fn midtrans_webhook_confirms_paid_event_idempotently(app: Application) -> 
 
     let order_id = format!("EVTPAY-{}-WEBHOOK1", event.id);
     let reg = create!(EventRegistration {
-        event_id: event.id,
-        event_zone_id: Some(zone.id),
+        id: app::support::ids::next_id("event_registrations").await?,
+        event_id: event.id.clone(),
+        event_zone_id: Some(zone.id.clone()),
         zone_name: Some("VIP".to_owned()),
         name: "Budi Santoso",
         email: "budi@test.local",

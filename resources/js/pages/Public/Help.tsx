@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import DashboardNav from '../DashboardNav';
 
 type TicketSummary = {
-    id: number;
+    id: string;
     ticket_code: string;
     subject: string;
     status: string;
@@ -16,7 +16,7 @@ type TicketSummary = {
 type HelpPageProps = {
     auth?: {
         user?: {
-            id: number;
+            id: string;
             name: string;
             email: string;
             role?: string;

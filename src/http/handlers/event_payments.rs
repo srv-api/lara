@@ -31,9 +31,9 @@ pub async fn webhook(Json(payload): Json<Value>) -> laravel::Result<Json<Value>>
             .parse::<f64>()
             .unwrap_or_default();
         if is_settlement_payload(&payload, expected_amount) {
-            let _ = confirm_paid_registration(registration.id, Some(payload)).await?;
+            let _ = confirm_paid_registration(&registration.id, Some(payload)).await?;
         } else if let Some(failed) = is_failed_payload(&payload) {
-            let _ = fail_pending_registration(registration.id, failed, payload).await?;
+            let _ = fail_pending_registration(&registration.id, failed, payload).await?;
         }
     }
 
@@ -48,7 +48,7 @@ pub async fn show(Params((slug, order_id)): Params<(String, String)>, request: R
         .await?
         .or_abort(404)?;
     let registration = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::order_id.eq(order_id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::order_id.eq(order_id))
         .first()
         .await?
         .or_abort(404)?;
@@ -81,7 +81,7 @@ pub async fn status(
         .await?
         .or_abort(404)?;
     let mut registration = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::order_id.eq(order_id.clone()))
+        .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::order_id.eq(order_id.clone()))
         .first()
         .await?
         .or_abort(404)?;
@@ -94,9 +94,9 @@ pub async fn status(
                 .parse::<f64>()
                 .unwrap_or_default();
             if is_settlement_payload(&payload, expected_amount) {
-                registration = confirm_paid_registration(registration.id, Some(payload)).await?;
+                registration = confirm_paid_registration(&registration.id, Some(payload)).await?;
             } else if let Some(failed) = is_failed_payload(&payload) {
-                registration = fail_pending_registration(registration.id, failed, payload).await?;
+                registration = fail_pending_registration(&registration.id, failed, payload).await?;
             }
         }
     }
@@ -146,7 +146,7 @@ pub async fn resend(
         .await?
         .or_abort(404)?;
     let registration = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::order_id.eq(order_id.clone()))
+        .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::order_id.eq(order_id.clone()))
         .first()
         .await?
         .or_abort(404)?;
@@ -183,7 +183,7 @@ pub async fn download_qr(
         .await?
         .or_abort(404)?;
     let registration = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::order_id.eq(order_id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::order_id.eq(order_id))
         .first()
         .await?
         .or_abort(404)?;

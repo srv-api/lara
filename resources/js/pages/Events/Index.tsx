@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type EventItem = {
-    id: number;
+    id: string;
     public_code: string;
     title: string;
     slug: string;
@@ -22,7 +22,7 @@ type EventItem = {
     banner_url?: string | null;
 };
 
-type Zone = { id: number; price: string | number };
+type Zone = { id: string; price: string | number };
 
 export default function Index({
     events,

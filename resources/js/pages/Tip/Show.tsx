@@ -18,7 +18,7 @@ declare global {
     }
 }
 
-type Creator = { id: number; name: string; creator?: string | null; avatar?: string | null };
+type Creator = { id: string; name: string; creator?: string | null; avatar?: string | null };
 type MediaType = 'tebak_gambar' | 'youtube' | 'tiktok' | 'instagram' | 'voice_note';
 type Overlay = {
     media_share_enabled: boolean;

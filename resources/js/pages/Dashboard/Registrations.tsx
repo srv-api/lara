@@ -1,7 +1,7 @@
 import DashboardNav from '../DashboardNav';
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-type Row = { id: number; event: string; event_slug: string; event_date: string; name: string; email: string; ticket_code: string; quantity: number; amount: string; registration_status: string; payment_status: string; checked_in_at: string | null };
+type Row = { id: string; event: string; event_slug: string; event_date: string; name: string; email: string; ticket_code: string; quantity: number; amount: string; registration_status: string; payment_status: string; checked_in_at: string | null };
 
 export default function Registrations({ registrations }: { registrations: Row[] }) {
     const form = useForm({ lookup: '', event_id: '' });

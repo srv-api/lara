@@ -3,7 +3,7 @@ use laravel::time::Timestamp;
 
 #[model]
 pub struct BlogPost {
-    pub id: i64,
+    pub id: String,
     pub slug: String,
     #[default]
     pub category: String,
@@ -25,7 +25,7 @@ pub struct BlogPost {
 
 #[model]
 pub struct CmsPage {
-    pub id: i64,
+    pub id: String,
     pub slug: String,
     pub title: String,
     pub intro: String,

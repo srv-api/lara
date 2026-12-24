@@ -4,7 +4,7 @@ import { useState } from 'react';
 type SharedProps = {
     auth?: {
         user?: {
-            id: number;
+            id: string;
             name: string;
             email: string;
             creator?: string | null;

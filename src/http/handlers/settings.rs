@@ -104,7 +104,7 @@ pub struct ApiPasswordForm {
 
 async fn api_user_data(user: &User) -> laravel::Result<Value> {
     let bank = PaymentAccount::query()
-        .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq("bank"))
+        .filter(PaymentAccount::user_id.eq(user.id.clone()) & PaymentAccount::account_type.eq("bank"))
         .first()
         .await?;
     Ok(json!({
@@ -118,7 +118,7 @@ async fn api_user_data(user: &User) -> laravel::Result<Value> {
         "email_verified_at": user.email_verified_at,
         "bank": {
             "connected": bank.is_some(),
-            "account_id": bank.as_ref().map(|account| account.id),
+            "account_id": bank.as_ref().map(|account| account.id.clone()),
             "bank_name": bank.as_ref().and_then(|account| account.provider.as_deref()),
             "account_number": bank.as_ref().map(|account| &account.account_identifier),
             "account_name": bank.as_ref().and_then(|account| account.account_name.as_deref()),
@@ -139,7 +139,7 @@ pub async fn api_update_profile(
     }
     if form.name != user.name
         && User::query()
-            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id))
+            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()
@@ -148,7 +148,7 @@ pub async fn api_update_profile(
     }
     if form.email != user.email
         && User::query()
-            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id))
+            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()
@@ -216,7 +216,7 @@ async fn connect_bank_account(user: &User, form: BankForm) -> laravel::Result<()
         invalid!(bank_account_number => "Nomor rekening minimal 5 karakter alfanumerik.");
     }
     if let Some(mut account) = PaymentAccount::query()
-        .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq("bank"))
+        .filter(PaymentAccount::user_id.eq(user.id.clone()) & PaymentAccount::account_type.eq("bank"))
         .first()
         .await?
     {
@@ -229,7 +229,8 @@ async fn connect_bank_account(user: &User, form: BankForm) -> laravel::Result<()
         .await?;
     } else {
         create!(PaymentAccount {
-            user_id: user.id,
+            id: crate::support::ids::next_id("payment_accounts").await?,
+            user_id: user.id.clone(),
             account_type: "bank",
             provider: Some(form.bank_name.trim().to_owned()),
             account_identifier: identifier,
@@ -243,7 +244,7 @@ async fn connect_bank_account(user: &User, form: BankForm) -> laravel::Result<()
 
 async fn disconnect_account(user: &User, account_type: &str) -> laravel::Result<()> {
     if let Some(account) = PaymentAccount::query()
-        .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq(account_type))
+        .filter(PaymentAccount::user_id.eq(user.id.clone()) & PaymentAccount::account_type.eq(account_type))
         .first()
         .await?
     {
@@ -254,7 +255,7 @@ async fn disconnect_account(user: &User, account_type: &str) -> laravel::Result<
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let payment_accounts = PaymentAccount::query()
-        .filter(PaymentAccount::user_id.eq(user.id) & PaymentAccount::account_type.eq("bank"))
+        .filter(PaymentAccount::user_id.eq(user.id.clone()) & PaymentAccount::account_type.eq("bank"))
         .get()
         .await?;
     Ok(inertia::render("Settings/Index", props! { user, payment_accounts }))
@@ -304,7 +305,7 @@ pub async fn update_profile(
     }
     if form.name != user.name
         && User::query()
-            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id))
+            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()
@@ -313,7 +314,7 @@ pub async fn update_profile(
     }
     if form.email != user.email
         && User::query()
-            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id))
+            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()

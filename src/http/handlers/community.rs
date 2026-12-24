@@ -75,6 +75,7 @@ pub async fn store(
     );
 
     let post = create!(CommunityPost {
+        id: crate::support::ids::next_id("community_posts").await?,
         user_id: user.id,
         title: input.title,
         slug: slug.clone(),
@@ -94,7 +95,7 @@ pub async fn show(Params(slug): Params<String>, auth: Auth<User>) -> laravel::Re
         .or_abort(404)?;
 
     let comments = CommunityComment::query()
-        .filter(CommunityComment::post_id.eq(post.id))
+        .filter(CommunityComment::post_id.eq(post.id.clone()))
         .order_by(CommunityComment::score.desc())
         .order_by(CommunityComment::created_at)
         .limit(100)
@@ -108,7 +109,7 @@ pub async fn show(Params(slug): Params<String>, auth: Auth<User>) -> laravel::Re
 
     let viewer = auth.user().await?;
     let is_authenticated = viewer.is_some();
-    let viewer_id = viewer.as_ref().map(|user| user.id);
+    let viewer_id = viewer.as_ref().map(|user| user.id.clone());
     let can_delete_post = viewer
         .as_ref()
         .is_some_and(|user| user.id == post.user_id || user.role == "superadmin");
@@ -142,7 +143,7 @@ pub async fn vote_post(
         .await?
         .or_abort(404)?;
     let existing = CommunityPostVote::query()
-        .filter(CommunityPostVote::post_id.eq(post.id) & CommunityPostVote::user_id.eq(user.id))
+        .filter(CommunityPostVote::post_id.eq(post.id.clone()) & CommunityPostVote::user_id.eq(user.id.clone()))
         .first()
         .await?;
     let old = existing.as_ref().map(|vote| vote.vote);
@@ -156,8 +157,9 @@ pub async fn vote_post(
         }
         (None, Some(value)) => {
             create!(CommunityPostVote {
-                post_id: post.id,
-                user_id: user.id,
+                id: crate::support::ids::next_id("community_post_votes").await?,
+                post_id: post.id.clone(),
+                user_id: user.id.clone(),
                 vote: value
             })
             .await?;
@@ -193,8 +195,9 @@ pub async fn store_comment(
         .await?
         .or_abort(404)?;
     create!(CommunityComment {
-        post_id: post.id,
-        user_id: user.id,
+        id: crate::support::ids::next_id("community_comments").await?,
+        post_id: post.id.clone(),
+        user_id: user.id.clone(),
         body: form.body
     })
     .await?;
@@ -213,7 +216,7 @@ pub struct CommentVoteForm {
 }
 
 pub async fn vote_comment(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<CommentVoteForm>,
 ) -> laravel::Result<Redirect> {
@@ -228,12 +231,15 @@ pub async fn vote_comment(
         .await?
         .or_abort(404)?;
     let post = CommunityPost::query()
-        .filter(CommunityPost::id.eq(comment.post_id))
+        .filter(CommunityPost::id.eq(comment.post_id.clone()))
         .first()
         .await?
         .or_abort(404)?;
     let existing = CommunityCommentVote::query()
-        .filter(CommunityCommentVote::comment_id.eq(comment.id) & CommunityCommentVote::user_id.eq(user.id))
+        .filter(
+            CommunityCommentVote::comment_id.eq(comment.id.clone())
+                & CommunityCommentVote::user_id.eq(user.id.clone()),
+        )
         .first()
         .await?;
     let old = existing.as_ref().map(|vote| vote.vote);
@@ -247,8 +253,9 @@ pub async fn vote_comment(
         }
         (None, Some(value)) => {
             create!(CommunityCommentVote {
-                comment_id: comment.id,
-                user_id: user.id,
+                id: crate::support::ids::next_id("community_comment_votes").await?,
+                comment_id: comment.id.clone(),
+                user_id: user.id.clone(),
                 vote: value
             })
             .await?;
@@ -283,7 +290,7 @@ pub async fn destroy_post(
 }
 
 pub async fn destroy_comment(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let comment = CommunityComment::query()
@@ -292,7 +299,7 @@ pub async fn destroy_comment(
         .await?
         .or_abort(404)?;
     let mut post = CommunityPost::query()
-        .filter(CommunityPost::id.eq(comment.post_id))
+        .filter(CommunityPost::id.eq(comment.post_id.clone()))
         .first()
         .await?
         .or_abort(404)?;

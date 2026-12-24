@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import DashboardNav from '../DashboardNav';
 
 type Kyc = {
-    id: number;
+    id: string;
     full_name: string;
     status: string;
     rejection_reason: string | null;

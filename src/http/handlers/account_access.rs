@@ -164,7 +164,7 @@ pub async fn verify_email_code(
         invalid!(code => "Masukkan kode OTP 4 digit.");
     }
 
-    let valid = verify_email_code_for_user(user.id, &form.code).await?;
+    let valid = verify_email_code_for_user(&user.id, &form.code).await?;
     if !valid {
         inertia::flash(
             "error",
@@ -182,7 +182,7 @@ pub async fn verify_email_code_api(
     if form.code.len() != 4 || !form.code.bytes().all(|byte| byte.is_ascii_digit()) {
         invalid!(code => "Masukkan kode OTP 4 digit.");
     }
-    let valid = verify_email_code_for_user(user.id, &form.code).await?;
+    let valid = verify_email_code_for_user(&user.id, &form.code).await?;
     Ok(Json(json!({
         "success": valid,
         "message": if valid { "Email berhasil diverifikasi." } else { "Kode OTP tidak valid atau sudah kedaluwarsa." },
@@ -194,11 +194,11 @@ pub async fn verify_email_link_redirect() -> Redirect {
     Redirect::to("/email/verify")
 }
 
-async fn verify_email_code_for_user(user_id: i64, code: &str) -> laravel::Result<bool> {
+async fn verify_email_code_for_user(user_id: &str, code: &str) -> laravel::Result<bool> {
     let code_hash = verification_code_hash(user_id, code);
     db::transaction(async |_| {
         let mut user = User::query()
-            .filter(User::id.eq(user_id))
+            .filter(User::id.eq(user_id.to_owned()))
             .lock_for_update()
             .first()
             .await?
@@ -244,8 +244,8 @@ pub async fn send_email_verification_code(user: &User) -> laravel::Result<()> {
     let random = u32::from_str_radix(&raw[..8], 16).unwrap_or_default();
     let code = format!("{:04}", random % 10_000);
     let expires_at = laravel::now().plus(10.minutes()).timestamp();
-    let code_hash = verification_code_hash(user.id, &code);
-    let mut current = User::find(user.id).await?.or_abort(404)?;
+    let code_hash = verification_code_hash(&user.id, &code);
+    let mut current = User::find(&user.id).await?.or_abort(404)?;
     update!(current {
         email_verification_code_hash: Some(code_hash),
         email_verification_code_expires_at: Some(expires_at),
@@ -262,7 +262,7 @@ pub async fn send_email_verification_code(user: &User) -> laravel::Result<()> {
     Ok(())
 }
 
-fn verification_code_hash(user_id: i64, code: &str) -> String {
+fn verification_code_hash(user_id: &str, code: &str) -> String {
     let config = laravel::config();
     let key = config.app.key.as_deref().unwrap_or_default();
     hex::encode(Sha256::digest(format!("{key}:{user_id}:{code}").as_bytes()))
@@ -328,6 +328,7 @@ pub async fn social_callback(
             let generated_password = laravel::str::uuid().to_string();
             let referral_code = generate_referral_code();
             create!(User {
+                id: crate::support::ids::next_id("users").await?,
                 name,
                 email,
                 password: generated_password.as_str(),
@@ -342,6 +343,6 @@ pub async fn social_callback(
     };
 
     auth.login(&user).remember(true).await?;
-    crate::http::handlers::auth::remove_other_device_sessions(user.id, &session).await?;
+    crate::http::handlers::auth::remove_other_device_sessions(&user.id, &session).await?;
     Ok(Redirect::to("/dashboard"))
 }

@@ -16,7 +16,7 @@ type Profile = {
 };
 
 type CreatorLink = {
-    id: number;
+    id: string;
     title: string;
     url: string;
     description: string | null;
@@ -24,7 +24,7 @@ type CreatorLink = {
 };
 
 type CreatorProduct = {
-    id: number;
+    id: string;
     name: string;
     price: string;
     description: string | null;

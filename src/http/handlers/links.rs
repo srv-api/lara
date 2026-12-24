@@ -38,7 +38,7 @@ async fn unique_slug() -> laravel::Result<String> {
     }
 }
 
-async fn store_link(user_id: i64, input: NewLink) -> laravel::Result<Link> {
+async fn store_link(user_id: String, input: NewLink) -> laravel::Result<Link> {
     if input.slug.as_deref().is_some_and(|slug| {
         !slug.is_empty()
             && !slug
@@ -68,6 +68,7 @@ async fn store_link(user_id: i64, input: NewLink) -> laravel::Result<Link> {
         None => None,
     };
     create!(Link {
+        id: crate::support::ids::next_id("links").await?,
         user_id,
         title: input.title,
         slug,
@@ -93,7 +94,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<NewLink>,
 ) -> laravel::Result<Json<Value>> {
-    let link = store_link(user.id, input).await?;
+    let link = store_link(user.id.clone(), input).await?;
 
     Ok(Json(
         json!({ "success": true, "message": "Link created successfully.", "data": link }),
@@ -117,12 +118,12 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, link: Link) -> la
 
 pub async fn index_page(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let links = Link::query()
-        .filter(Link::user_id.eq(user.id))
+        .filter(Link::user_id.eq(user.id.clone()))
         .order_by(Link::created_at.desc())
         .get()
         .await?;
     let products = Product::query()
-        .filter(Product::user_id.eq(user.id))
+        .filter(Product::user_id.eq(user.id.clone()))
         .order_by(Product::created_at.desc())
         .order_by(Product::id.desc())
         .paginate(12)

@@ -4,7 +4,7 @@ import DashboardNav from '../DashboardNav';
 import { formatIDR } from '../../lib/petcah';
 
 type Transaction = {
-    id: number;
+    id: string;
     transaction_type: string;
     title: string;
     category: string | null;

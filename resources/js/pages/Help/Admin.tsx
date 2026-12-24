@@ -2,7 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import DashboardNav from '../DashboardNav';
 
 type TicketSummary = {
-    id: number;
+    id: string;
     ticket_code: string;
     subject: string;
     status: string;

@@ -1,13 +1,13 @@
 use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-#[model]
+#[model(hooks)]
 #[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
-    pub id: i64,
+    pub id: String,
     pub name: String,
     pub email: String,
     #[column("Creator")]
@@ -27,7 +27,7 @@ pub struct User {
     #[default]
     pub role: String,
     pub referral_code: Option<String>,
-    pub referred_by: Option<i64>,
+    pub referred_by: Option<String>,
     #[default]
     pub theme: String,
     pub custom_bg_color: Option<String>,
@@ -57,12 +57,23 @@ impl User {
     }
 }
 
+impl Hooks for User {
+    async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
+        if user.get(User::id).is_none_or(|id| id.is_empty()) {
+            let id = crate::support::ids::next_id("users").await?;
+            user.set(User::id, id);
+        }
+        Ok(())
+    }
+}
+
 #[factory(User)]
 pub struct UserFactory;
 
 impl UserFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
         create!(User {
+            id: "",
             name: fake.name(),
             email: fake.unique().email(),
             email_verified_at: laravel::now(),

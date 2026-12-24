@@ -9,7 +9,7 @@ use crate::models::{User, UserKyc};
 
 #[derive(Serialize)]
 struct KycState {
-    id: i64,
+    id: String,
     full_name: String,
     status: String,
     rejection_reason: Option<String>,
@@ -55,7 +55,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 }
 
 pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<KycForm>) -> laravel::Result<Redirect> {
-    let existing = UserKyc::query().filter(UserKyc::user_id.eq(user.id)).first().await?;
+    let existing = UserKyc::query().filter(UserKyc::user_id.eq(user.id.clone())).first().await?;
     if existing
         .as_ref()
         .is_some_and(|value| value.status == "pending" || value.status == "approved")
@@ -72,7 +72,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
         return Err(laravel::abort(422));
     }
     if let Some(other) = UserKyc::query().filter(UserKyc::nik.eq(nik.clone())).first().await? {
-        if existing.as_ref().map(|value| value.id) != Some(other.id) {
+        if existing.as_ref().map(|value| value.id.as_str()) != Some(other.id.as_str()) {
             return Err(laravel::abort(422));
         }
     }
@@ -81,7 +81,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
         .first()
         .await?
     {
-        if existing.as_ref().map(|value| value.id) != Some(other.id) {
+        if existing.as_ref().map(|value| value.id.as_str()) != Some(other.id.as_str()) {
             return Err(laravel::abort(422));
         }
     }
@@ -101,14 +101,15 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
             address: form.address,
             status: "pending",
             rejection_reason: None::<String>,
-            reviewed_by: None::<i64>,
+            reviewed_by: None::<String>,
             submitted_at: Some(laravel::now()),
             reviewed_at: None::<laravel::time::Timestamp>
         })
         .await?;
     } else {
         create!(UserKyc {
-            user_id: user.id,
+            id: crate::support::ids::next_id("user_kycs").await?,
+            user_id: user.id.clone(),
             full_name: form.full_name,
             nik,
             ktp_path,
@@ -139,7 +140,7 @@ pub async fn review(Authenticated(user): Authenticated<User>) -> laravel::Result
     Ok(inertia::render("Kyc/Review", props! { records }))
 }
 
-pub async fn approve(Params(id): Params<i64>, Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
+pub async fn approve(Params(id): Params<String>, Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
     if user.role != "superadmin" {
         return Err(laravel::abort(403));
     }
@@ -162,7 +163,7 @@ pub struct RejectForm {
 }
 
 pub async fn reject(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<RejectForm>,
 ) -> laravel::Result<Redirect> {
@@ -181,7 +182,7 @@ pub async fn reject(
 }
 
 pub async fn document(
-    Params((id, kind)): Params<(i64, String)>,
+    Params((id, kind)): Params<(String, String)>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Response> {
     let record = UserKyc::find(id).await?.or_abort(404)?;

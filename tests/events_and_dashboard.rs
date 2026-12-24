@@ -47,6 +47,7 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
         );
 
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "musikkreator",
         email: "musik@test.local",
         password: "password",
@@ -54,7 +55,8 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
     .await?;
 
     create!(UserKyc {
-        user_id: creator.id,
+        id: app::support::ids::next_id("user_kycs").await?,
+        user_id: creator.id.clone(),
         full_name: "Kreator Terverifikasi",
         nik: "3171234567890001",
         ktp_path: "kyc/ktp.png",
@@ -113,7 +115,7 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
     assert_eq!(event.min_age, Some(18));
 
     let zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id))
+        .filter(EventZone::event_id.eq(event.id.clone()))
         .order_by(EventZone::price.desc())
         .get()
         .await?;
@@ -134,7 +136,7 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
         .await
         .assert_redirect_to("/events/malam-musik-indie");
 
-    let event_after_pending = Event::find(event.id).await?.unwrap();
+    let event_after_pending = Event::find(&event.id).await?.unwrap();
     assert_eq!(event_after_pending.registrations_count, 0);
 
     mail_fake.assert_sent_where::<EventPaymentLinkMail>(|sent| {
@@ -142,7 +144,7 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
     });
 
     let reg = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()))
         .first()
         .await?
         .expect("registration exists");
@@ -177,6 +179,7 @@ async fn kyc_approved_creator_can_create_event_and_email_only_snap_flow_works(ap
 #[laravel::test]
 async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Application) -> laravel::Result<()> {
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "analyticuser",
         email: "analytics@test.local",
         password: "password",
@@ -184,7 +187,8 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
     .await?;
 
     create!(Tip {
-        user_id: creator.id,
+        id: app::support::ids::next_id("tips").await?,
+        user_id: creator.id.clone(),
         order_id: "TIP-REAL-1",
         donor_name: "Sultan Live",
         donor_email: Some("sultan@test.local".to_owned()),
@@ -195,7 +199,8 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
     .await?;
 
     create!(Link {
-        user_id: creator.id,
+        id: app::support::ids::next_id("links").await?,
+        user_id: creator.id.clone(),
         title: "Link Utama",
         slug: "link-utama",
         url: "https://example.com",
@@ -205,7 +210,8 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
 
     let price: Decimal = "50000.00".parse().unwrap();
     let event = create!(Event {
-        user_id: creator.id,
+        id: app::support::ids::next_id("events").await?,
+        user_id: creator.id.clone(),
         public_code: "82936",
         title: "Seminar Rust",
         slug: "seminar-rust",
@@ -221,6 +227,7 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
     .await?;
 
     create!(EventRegistration {
+        id: app::support::ids::next_id("event_registrations").await?,
         event_id: event.id,
         name: "Andi",
         email: "andi@test.local",
@@ -272,13 +279,15 @@ async fn advanced_dashboard_and_xlsx_export_use_real_postgres_data(app: Applicat
 #[laravel::test]
 async fn running_event_assigns_sequential_bib_numbers_per_category(app: Application) -> laravel::Result<()> {
     let creator = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "racedirector",
         email: "race@test.local",
         password: "password",
     })
     .await?;
     create!(UserKyc {
-        user_id: creator.id,
+        id: app::support::ids::next_id("user_kycs").await?,
+        user_id: creator.id.clone(),
         full_name: "Race Director",
         nik: "3171234567890002",
         ktp_path: "kyc/ktp.png",
@@ -336,7 +345,7 @@ async fn running_event_assigns_sequential_bib_numbers_per_category(app: Applicat
     assert_eq!(event.max_tickets_per_order, 1);
 
     let zones = EventZone::query()
-        .filter(EventZone::event_id.eq(event.id))
+        .filter(EventZone::event_id.eq(event.id.clone()))
         .order_by(EventZone::price)
         .get()
         .await?;

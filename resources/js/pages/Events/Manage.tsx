@@ -3,7 +3,7 @@ import DashboardNav from '../DashboardNav';
 import { formatAgeBadge, formatDateTime, formatIDR } from '../../lib/petcah';
 
 type ManagedEvent = {
-    id: number;
+    id: string;
     public_code: string;
     slug: string;
     title: string;
@@ -19,7 +19,7 @@ type ManagedEvent = {
     status: string;
 };
 type Registration = {
-    id: number;
+    id: string;
     event_title: string;
     event_slug: string;
     name: string;

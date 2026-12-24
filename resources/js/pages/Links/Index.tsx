@@ -4,7 +4,7 @@ import DashboardNav from '../DashboardNav';
 import { formatIDR } from '../../lib/petcah';
 
 type LinkItem = {
-    id: number;
+    id: string;
     title: string;
     slug: string;
     url: string;
@@ -13,7 +13,7 @@ type LinkItem = {
     clicks: number;
 };
 type Product = {
-    id: number;
+    id: string;
     name: string;
     price: string | number;
     description: string | null;

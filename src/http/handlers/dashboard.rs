@@ -15,7 +15,7 @@ use crate::services::xlsx::{CellValue, Worksheet, build_workbook};
 
 #[derive(Serialize)]
 struct DashboardRecentReg {
-    id: i64,
+    id: String,
     event_title: String,
     event_slug: String,
     name: String,
@@ -45,7 +45,7 @@ pub struct VerifyTicketInput {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct WithdrawalInput {
-    pub event_id: Option<i64>,
+    pub event_id: Option<String>,
     #[validate(min_value(10000))]
     pub amount: f64,
     #[validate(required, max_length(100))]
@@ -97,13 +97,13 @@ pub(crate) fn ts_in_range(ts_str: &str, cutoff_ymd: Option<&str>) -> bool {
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let events = Event::query()
-        .filter(Event::user_id.eq(user.id))
+        .filter(Event::user_id.eq(user.id.clone()))
         .order_by(Event::created_at.desc())
         .get()
         .await?;
 
-    let links_count = Link::query().filter(Link::user_id.eq(user.id)).count().await?;
-    let products_count = Product::query().filter(Product::user_id.eq(user.id)).count().await?;
+    let links_count = Link::query().filter(Link::user_id.eq(user.id.clone())).count().await?;
+    let products_count = Product::query().filter(Product::user_id.eq(user.id.clone())).count().await?;
 
     let mut attendees: HashSet<String> = HashSet::new();
     let mut all_regs: Vec<DashboardRecentReg> = Vec::new();
@@ -112,7 +112,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     for ev in &events {
         let regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id) & EventRegistration::status.eq("confirmed"))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()) & EventRegistration::status.eq("confirmed"))
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
@@ -186,19 +186,19 @@ pub async fn export(
     let cutoff = range_cutoff_prefix(&range);
 
     let events = Event::query()
-        .filter(Event::user_id.eq(user.id))
+        .filter(Event::user_id.eq(user.id.clone()))
         .order_by(Event::starts_at.desc())
         .get()
         .await?;
 
     let links = Link::query()
-        .filter(Link::user_id.eq(user.id))
+        .filter(Link::user_id.eq(user.id.clone()))
         .order_by(Link::clicks.desc())
         .get()
         .await?;
 
     let ledger: Vec<Transaction> = Transaction::query()
-        .filter(Transaction::user_id.eq(user.id))
+        .filter(Transaction::user_id.eq(user.id.clone()))
         .order_by(Transaction::transaction_date.desc())
         .get()
         .await?;
@@ -237,7 +237,7 @@ pub async fn export(
 
     for ev in &events {
         let regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()))
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
@@ -367,11 +367,11 @@ pub async fn export(
 }
 
 pub async fn registrations(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let events = Event::query().filter(Event::user_id.eq(user.id)).get().await?;
+    let events = Event::query().filter(Event::user_id.eq(user.id.clone())).get().await?;
     let mut rows = Vec::new();
     for ev in &events {
         let regs = EventRegistration::query()
-            .filter(EventRegistration::event_id.eq(ev.id))
+            .filter(EventRegistration::event_id.eq(ev.id.clone()))
             .order_by(EventRegistration::created_at.desc())
             .get()
             .await?;
@@ -396,7 +396,7 @@ pub async fn registrations(Authenticated(user): Authenticated<User>) -> laravel:
         }
     }
     let withdrawals = EventWithdrawal::query()
-        .filter(EventWithdrawal::user_id.eq(user.id))
+        .filter(EventWithdrawal::user_id.eq(user.id.clone()))
         .order_by(EventWithdrawal::created_at.desc())
         .get()
         .await?;
@@ -418,11 +418,11 @@ pub async fn verify_registration(
     {
         found
     } else {
-        let user_events = Event::query().filter(Event::user_id.eq(user.id)).get().await?;
+        let user_events = Event::query().filter(Event::user_id.eq(user.id.clone())).get().await?;
         let mut matched = None;
         'outer: for ev in user_events {
             let regs = EventRegistration::query()
-                .filter(EventRegistration::event_id.eq(ev.id))
+                .filter(EventRegistration::event_id.eq(ev.id.clone()))
                 .get()
                 .await?;
             for r in regs {
@@ -443,7 +443,7 @@ pub async fn verify_registration(
         };
         found
     };
-    let Some(event) = Event::find(reg.event_id).await? else {
+    let Some(event) = Event::find(&reg.event_id).await? else {
         return Ok(Json(json!({ "success": false, "message": "Event tidak ditemukan." })));
     };
     if event.user_id != user.id {
@@ -457,11 +457,11 @@ pub async fn verify_registration(
 }
 
 pub async fn check_in_registration(
-    Params(id): Params<i64>,
+    Params(id): Params<String>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let mut reg = EventRegistration::find(id).await?.or_abort(404)?;
-    let event = Event::find(reg.event_id).await?.or_abort(404)?;
+    let event = Event::find(&reg.event_id).await?.or_abort(404)?;
     if event.user_id != user.id {
         return Err(laravel::abort(403));
     }
@@ -485,7 +485,7 @@ pub async fn request_withdrawal(
 
     let kyc_approved = user.role == "superadmin"
         || UserKyc::query()
-            .filter(UserKyc::user_id.eq(user.id) & UserKyc::status.eq("approved"))
+            .filter(UserKyc::user_id.eq(user.id.clone()) & UserKyc::status.eq("approved"))
             .first()
             .await?
             .is_some();
@@ -505,18 +505,18 @@ pub async fn request_withdrawal(
         event.id
     } else {
         Event::query()
-            .filter(Event::user_id.eq(user.id))
+            .filter(Event::user_id.eq(user.id.clone()))
             .order_by(Event::created_at.desc())
             .first()
             .await?
             .map(|e| e.id)
-            .unwrap_or(0)
+            .ok_or_else(|| laravel::abort(422))?
     };
 
     let requested_amount = form.amount.round() as i64;
     let created = db::transaction(async |_| {
         let user_events = Event::query()
-            .filter(Event::user_id.eq(user.id))
+            .filter(Event::user_id.eq(user.id.clone()))
             .lock_for_update()
             .get()
             .await?;
@@ -525,7 +525,7 @@ pub async fn request_withdrawal(
 
         for ev in &user_events {
             let regs = EventRegistration::query()
-                .filter(EventRegistration::event_id.eq(ev.id) & EventRegistration::status.eq("confirmed"))
+                .filter(EventRegistration::event_id.eq(ev.id.clone()) & EventRegistration::status.eq("confirmed"))
                 .get()
                 .await?;
             for reg in regs {
@@ -536,7 +536,7 @@ pub async fn request_withdrawal(
         }
 
         let existing_withdrawals = EventWithdrawal::query()
-            .filter(EventWithdrawal::user_id.eq(user.id))
+            .filter(EventWithdrawal::user_id.eq(user.id.clone()))
             .lock_for_update()
             .get()
             .await?;
@@ -552,7 +552,8 @@ pub async fn request_withdrawal(
         }
 
         create!(EventWithdrawal {
-            user_id: user.id,
+            id: crate::support::ids::next_id("event_withdrawals").await?,
+            user_id: user.id.clone(),
             event_id,
             amount: requested_amount,
             bank_provider: form.bank_name.trim().to_owned(),

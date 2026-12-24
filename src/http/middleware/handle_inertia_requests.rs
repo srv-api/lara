@@ -12,7 +12,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let user: Option<User> = request.user().await?;
         let kyc_approved = if let Some(ref u) = user {
             UserKyc::query()
-                .filter(UserKyc::user_id.eq(u.id) & UserKyc::status.eq("approved"))
+                .filter(UserKyc::user_id.eq(u.id.clone()) & UserKyc::status.eq("approved"))
                 .first()
                 .await?
                 .is_some()

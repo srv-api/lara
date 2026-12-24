@@ -17,8 +17,8 @@ pub const CHECKIN_STAFF: &str = "checkin_staff";
 
 #[derive(Serialize)]
 struct MemberView {
-    id: i64,
-    user_id: i64,
+    id: String,
+    user_id: String,
     name: String,
     email: String,
     role: String,
@@ -27,7 +27,7 @@ struct MemberView {
 
 #[derive(Serialize)]
 struct InvitationView {
-    id: i64,
+    id: String,
     email: String,
     role: String,
     status: String,
@@ -65,7 +65,7 @@ pub async fn role_for(event: &Event, user: &User) -> laravel::Result<Option<Stri
         return Ok(Some("owner".to_owned()));
     }
     let member = EventMember::query()
-        .filter(EventMember::event_id.eq(event.id) & EventMember::user_id.eq(user.id))
+        .filter(EventMember::event_id.eq(event.id.clone()) & EventMember::user_id.eq(user.id.clone()))
         .first()
         .await?;
     Ok(member.and_then(|member| {
@@ -100,13 +100,13 @@ pub async fn index(Params(slug): Params<String>, Authenticated(user): Authentica
     let event = find_event(&slug).await?;
     ensure_owner(&event, &user)?;
     let members = EventMember::query()
-        .filter(EventMember::event_id.eq(event.id))
+        .filter(EventMember::event_id.eq(event.id.clone()))
         .order_by(EventMember::created_at.asc())
         .get()
         .await?;
     let mut team = Vec::with_capacity(members.len());
     for member in members {
-        let account = User::find(member.user_id).await?.or_abort(404)?;
+        let account = User::find(&member.user_id).await?.or_abort(404)?;
         team.push(MemberView {
             id: member.id,
             user_id: member.user_id,
@@ -117,7 +117,7 @@ pub async fn index(Params(slug): Params<String>, Authenticated(user): Authentica
         });
     }
     let pending = EventInvitation::query()
-        .filter(EventInvitation::event_id.eq(event.id) & EventInvitation::status.eq("pending"))
+        .filter(EventInvitation::event_id.eq(event.id.clone()) & EventInvitation::status.eq("pending"))
         .order_by(EventInvitation::created_at.desc())
         .get()
         .await?
@@ -161,14 +161,14 @@ pub async fn store(
         invalid!(email => "Pemilik event tidak perlu diundang sebagai anggota tim.");
     }
     let active_count = EventMember::query()
-        .filter(EventMember::event_id.eq(event.id))
+        .filter(EventMember::event_id.eq(event.id.clone()))
         .get()
         .await?
         .into_iter()
         .filter(|member| member.expires_at.is_none_or(|expires| expires > laravel::now().into()))
         .count();
     let pending_count = EventInvitation::query()
-        .filter(EventInvitation::event_id.eq(event.id) & EventInvitation::status.eq("pending"))
+        .filter(EventInvitation::event_id.eq(event.id.clone()) & EventInvitation::status.eq("pending"))
         .get()
         .await?
         .into_iter()
@@ -176,7 +176,7 @@ pub async fn store(
         .count();
     let already_member = if let Some(account) = invited_user.as_ref() {
         EventMember::query()
-            .filter(EventMember::event_id.eq(event.id) & EventMember::user_id.eq(account.id))
+            .filter(EventMember::event_id.eq(event.id.clone()) & EventMember::user_id.eq(account.id.clone()))
             .first()
             .await?
             .is_some()
@@ -189,7 +189,7 @@ pub async fn store(
 
     for mut existing in EventInvitation::query()
         .filter(
-            EventInvitation::event_id.eq(event.id)
+            EventInvitation::event_id.eq(event.id.clone())
                 & EventInvitation::email.eq(form.email.clone())
                 & EventInvitation::status.eq("pending"),
         )
@@ -202,13 +202,14 @@ pub async fn store(
     let token = laravel::str::uuid().to_string();
     let token_hash = hex::encode(Sha256::digest(token.as_bytes()));
     create!(EventInvitation {
-        event_id: event.id,
+        id: crate::support::ids::next_id("event_invitations").await?,
+        event_id: event.id.clone(),
         email: form.email.clone(),
         role: form.role.clone(),
         token_hash,
         status: "pending",
         expires_at: form.expires_at,
-        invited_by: Some(user.id),
+        invited_by: Some(user.id.clone()),
         accepted_at: None::<Timestamp>,
     })
     .await?;
@@ -232,7 +233,7 @@ pub async fn show_invitation(Params(token): Params<String>, session: Session) ->
     if invitation.status != "pending" || invitation.expires_at <= laravel::now().into() {
         return Err(laravel::abort(404));
     }
-    let event = Event::find(invitation.event_id).await?.or_abort(404)?;
+    let event = Event::find(&invitation.event_id).await?.or_abort(404)?;
     session.put("event_invitation_token", &token);
     Ok(inertia::render(
         "Events/AcceptInvitation",
@@ -252,7 +253,7 @@ pub async fn accept(
         return Err(laravel::abort(403));
     }
     if let Some(mut member) = EventMember::query()
-        .filter(EventMember::event_id.eq(invitation.event_id) & EventMember::user_id.eq(user.id))
+        .filter(EventMember::event_id.eq(invitation.event_id.clone()) & EventMember::user_id.eq(user.id.clone()))
         .first()
         .await?
     {
@@ -263,10 +264,11 @@ pub async fn accept(
         .await?;
     } else {
         create!(EventMember {
-            event_id: invitation.event_id,
-            user_id: user.id,
+            id: crate::support::ids::next_id("event_members").await?,
+            event_id: invitation.event_id.clone(),
+            user_id: user.id.clone(),
             role: invitation.role.clone(),
-            invited_by: invitation.invited_by,
+            invited_by: invitation.invited_by.clone(),
             expires_at: Some(invitation.expires_at),
         })
         .await?;
@@ -282,13 +284,13 @@ pub async fn accept(
 }
 
 pub async fn destroy(
-    Params((slug, member_id)): Params<(String, i64)>,
+    Params((slug, member_id)): Params<(String, String)>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let event = find_event(&slug).await?;
     ensure_owner(&event, &user)?;
     let member = EventMember::query()
-        .filter(EventMember::id.eq(member_id) & EventMember::event_id.eq(event.id))
+        .filter(EventMember::id.eq(member_id) & EventMember::event_id.eq(event.id.clone()))
         .first()
         .await?
         .or_abort(404)?;
@@ -298,7 +300,7 @@ pub async fn destroy(
 }
 
 pub async fn update_member(
-    Params((slug, member_id)): Params<(String, i64)>,
+    Params((slug, member_id)): Params<(String, String)>,
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<UpdateMemberInput>,
 ) -> laravel::Result<Redirect> {
@@ -311,7 +313,7 @@ pub async fn update_member(
         invalid!(expires_at => "Tanggal kedaluwarsa harus berada di masa depan.");
     }
     let mut member = EventMember::query()
-        .filter(EventMember::id.eq(member_id) & EventMember::event_id.eq(event.id))
+        .filter(EventMember::id.eq(member_id) & EventMember::event_id.eq(event.id.clone()))
         .first()
         .await?
         .or_abort(404)?;
@@ -325,13 +327,13 @@ pub async fn update_member(
 }
 
 pub async fn revoke_invitation(
-    Params((slug, invitation_id)): Params<(String, i64)>,
+    Params((slug, invitation_id)): Params<(String, String)>,
     Authenticated(user): Authenticated<User>,
 ) -> laravel::Result<Redirect> {
     let event = find_event(&slug).await?;
     ensure_owner(&event, &user)?;
     let mut invitation = EventInvitation::query()
-        .filter(EventInvitation::id.eq(invitation_id) & EventInvitation::event_id.eq(event.id))
+        .filter(EventInvitation::id.eq(invitation_id) & EventInvitation::event_id.eq(event.id.clone()))
         .first()
         .await?
         .or_abort(404)?;

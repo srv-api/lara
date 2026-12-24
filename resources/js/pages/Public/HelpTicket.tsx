@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import DashboardNav from '../DashboardNav';
 
 type TicketRecord = {
-    id: number;
+    id: string;
     subject: string;
     status: string;
     name: string;
@@ -14,7 +14,7 @@ type TicketRecord = {
 };
 
 type ReplyRecord = {
-    id: number;
+    id: string;
     sender_type: string;
     sender_name: string;
     message: string;
@@ -25,7 +25,7 @@ type ReplyRecord = {
 type HelpTicketPageProps = {
     auth?: {
         user?: {
-            id: number;
+            id: string;
             name: string;
             email: string;
             role?: string;

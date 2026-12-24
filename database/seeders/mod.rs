@@ -249,7 +249,8 @@ pub async fn database() -> laravel::Result<()> {
         };
 
         let event = create!(Event {
-            user_id: user.id,
+            id: crate::support::ids::next_id("events").await?,
+            user_id: user.id.clone(),
             public_code,
             title: demo.title,
             slug: demo.slug,
@@ -284,7 +285,8 @@ pub async fn database() -> laravel::Result<()> {
 
         for (sort_order, zone) in demo.zones.iter().enumerate() {
             create!(EventZone {
-                event_id: event.id,
+                id: crate::support::ids::next_id("event_zones").await?,
+                event_id: event.id.clone(),
                 name: zone.name,
                 seating_type: "free",
                 price: zone.price.parse::<Decimal>().unwrap(),

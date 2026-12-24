@@ -4,7 +4,7 @@ import DashboardNav from '../DashboardNav';
 import { formatAgeBadge, formatIDR } from '../../lib/petcah';
 
 type ZoneForm = {
-    id?: number;
+    id?: string;
     name: string;
     seating_type: string;
     price: number;
@@ -17,7 +17,7 @@ type ZoneForm = {
 };
 
 type EventModel = {
-    id: number;
+    id: string;
     slug: string;
     title: string;
     tagline?: string;
@@ -110,7 +110,7 @@ export default function Form({
     mode: 'create' | 'edit';
     event?: EventModel;
     zones?: Array<{
-        id: number;
+        id: string;
         name: string;
         seating_type: string;
         price: string | number;

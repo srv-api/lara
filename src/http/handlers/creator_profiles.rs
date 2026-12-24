@@ -21,7 +21,7 @@ struct CreatorProfile {
 
 #[derive(Serialize)]
 struct PublicLink {
-    id: i64,
+    id: String,
     title: String,
     url: String,
     description: Option<String>,
@@ -30,7 +30,7 @@ struct PublicLink {
 
 #[derive(Serialize)]
 struct PublicProduct {
-    id: i64,
+    id: String,
     name: String,
     price: String,
     description: Option<String>,
@@ -59,7 +59,7 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Response> {
     };
 
     let links = Link::query()
-        .filter(Link::user_id.eq(user.id))
+        .filter(Link::user_id.eq(user.id.clone()))
         .order_by(Link::created_at.desc())
         .get()
         .await?
@@ -74,7 +74,7 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Response> {
         .collect::<Vec<_>>();
 
     let products = Product::query()
-        .filter(Product::user_id.eq(user.id) & Product::is_active.eq(true))
+        .filter(Product::user_id.eq(user.id.clone()) & Product::is_active.eq(true))
         .order_by(Product::created_at.desc())
         .get()
         .await?

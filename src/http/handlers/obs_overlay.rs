@@ -146,7 +146,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         Some(overlay) => overlay,
         None => {
             create!(ObsOverlay {
-                user_id: user.id,
+                id: crate::support::ids::next_id("obs_overlays").await?,
+                user_id: user.id.clone(),
                 token: laravel::str::uuid().to_string().replace('-', "")
             })
             .await?

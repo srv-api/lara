@@ -43,7 +43,8 @@ pub async fn store(
         None => None,
     };
     create!(Product {
-        user_id: user.id,
+        id: crate::support::ids::next_id("products").await?,
+        user_id: user.id.clone(),
         name: form.name,
         price,
         description: form.description,

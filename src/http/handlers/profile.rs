@@ -33,7 +33,7 @@ pub async fn update(
     }
     if form.name != user.name
         && User::query()
-            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id))
+            .filter(User::name.eq(form.name.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()
@@ -42,7 +42,7 @@ pub async fn update(
     }
     if form.email != user.email
         && User::query()
-            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id))
+            .filter(User::email.eq(form.email.clone()) & User::id.ne(user.id.clone()))
             .first()
             .await?
             .is_some()

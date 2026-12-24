@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { formatDateTime, formatIDR } from '../lib/petcah';
 
 type EventCard = {
-    id: number; public_code: string; slug: string; title: string; description?: string | null; category: string;
+    id: string; public_code: string; slug: string; title: string; description?: string | null; category: string;
     event_type: string; banner_url?: string | null; starts_at: string; city?: string | null;
     venue_name?: string | null; location?: string | null; price: number;
     min_zone_price: number; max_zone_price: number; zones_count: number;
 };
-type PageProps = { events: EventCard[]; categories: string[]; locale?: string; auth?: { user?: { id: number; name: string } | null } };
+type PageProps = { events: EventCard[]; categories: string[]; locale?: string; auth?: { user?: { id: string; name: string } | null } };
 type SearchSuggestion = { public_code: string; slug: string; title: string; category: string; starts_at: string; city?: string | null; venue_name?: string | null; banner_url?: string | null };
 
 const FEATURED_CITIES = [

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardNav from '../DashboardNav';
 
 type PromoCode = {
-    id: number;
+    id: string;
     campaign_name: string;
     code: string;
     discount_type: 'percent' | 'fixed';

@@ -4,7 +4,7 @@ import DashboardNav from '../DashboardNav';
 import { formatIDR } from '../../lib/petcah';
 
 type Overlay = {
-    id: number;
+    id: string;
     token: string;
     theme: string;
     layout: string;
@@ -25,7 +25,7 @@ type Overlay = {
     media_share_enabled: boolean;
     media_share_types: string[] | null;
 };
-type Tip = { id: number; donor_name: string; amount: number; status: string; created_at: string };
+type Tip = { id: string; donor_name: string; amount: number; status: string; created_at: string };
 
 export default function Settings({ overlay, tips, overlay_url, tip_url }: { overlay: Overlay; tips: Tip[]; overlay_url: string; tip_url: string }) {
     const page = usePage<{ csrf_token?: string }>();

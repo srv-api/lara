@@ -13,7 +13,7 @@ type AttendeeDetail = {
 };
 
 type Registration = {
-    id: number;
+    id: string;
     name: string;
     email: string;
     phone?: string | null;
@@ -37,7 +37,7 @@ type Registration = {
 
 type ExpandedRow = {
     key: string;
-    registrationId: number;
+    registrationId: string;
     name: string;
     email?: string | null;
     phone?: string | null;

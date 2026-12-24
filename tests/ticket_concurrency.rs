@@ -15,6 +15,7 @@ async fn concurrent_ticket_bookings_never_exceed_capacity(app: Application) -> l
     let _mail = mail::fake();
 
     let owner = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "concurrency_owner",
         email: "concurrency_owner@test.local",
         email_verified_at: laravel::now(),
@@ -23,6 +24,7 @@ async fn concurrent_ticket_bookings_never_exceed_capacity(app: Application) -> l
     .await?;
 
     let event = create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: owner.id,
         public_code: "91001",
         title: "War Tiket Konser",
@@ -40,7 +42,8 @@ async fn concurrent_ticket_bookings_never_exceed_capacity(app: Application) -> l
     .await?;
 
     let zone = create!(EventZone {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_zones").await?,
+        event_id: event.id.clone(),
         name: "Festival",
         seating_type: "standing",
         price: Decimal::default(),
@@ -86,16 +89,16 @@ async fn concurrent_ticket_bookings_never_exceed_capacity(app: Application) -> l
     }
 
     let regs = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id) & EventRegistration::status.eq("confirmed"))
+        .filter(EventRegistration::event_id.eq(event.id.clone()) & EventRegistration::status.eq("confirmed"))
         .get()
         .await?;
     assert_eq!(regs.len(), 2, "exactly 2 tickets should be confirmed for capacity 2");
 
-    let updated_event = Event::find(event.id).await?.expect("event exists");
+    let updated_event = Event::find(&event.id).await?.expect("event exists");
     assert_eq!(updated_event.registrations_count, 2);
     assert_eq!(updated_event.reserved_count, 0);
 
-    let updated_zone = EventZone::find(zone.id).await?.expect("zone exists");
+    let updated_zone = EventZone::find(&zone.id).await?.expect("zone exists");
     assert_eq!(updated_zone.registered_count, 2);
     assert_eq!(updated_zone.reserved_count, 0);
 
@@ -114,6 +117,7 @@ async fn failed_payment_releases_quota_promo_nik_and_jersey(app: Application) ->
     );
 
     let owner = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "release_owner",
         email: "release_owner@test.local",
         email_verified_at: laravel::now(),
@@ -123,6 +127,7 @@ async fn failed_payment_releases_quota_promo_nik_and_jersey(app: Application) ->
 
     let price: Decimal = "100000.00".parse().unwrap();
     let event = create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: owner.id,
         public_code: "91002",
         title: "Fun Run Release Test",
@@ -144,7 +149,8 @@ async fn failed_payment_releases_quota_promo_nik_and_jersey(app: Application) ->
 
     let discount: Decimal = "10000.00".parse().unwrap();
     let promo = create!(EventPromoCode {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_promo_codes").await?,
+        event_id: event.id.clone(),
         campaign_name: "Early Bird",
         code: "PROMO-RELEASE-1",
         discount_type: "fixed",
@@ -165,49 +171,49 @@ async fn failed_payment_releases_quota_promo_nik_and_jersey(app: Application) ->
         .assert_redirect_to("/events/91002/fun-run-release-test");
 
     let first_reg = EventRegistration::query()
-        .filter(EventRegistration::event_id.eq(event.id))
+        .filter(EventRegistration::event_id.eq(event.id.clone()))
         .first()
         .await?
         .expect("first registration created");
-    assert_eq!(first_reg.promo_code_id, Some(promo.id));
+    assert_eq!(first_reg.promo_code_id.as_deref(), Some(promo.id.as_str()));
     assert_eq!(first_reg.payment_status, "pending");
 
-    let held_event = Event::find(event.id).await?.unwrap();
+    let held_event = Event::find(&event.id).await?.unwrap();
     assert_eq!(held_event.reserved_count, 1);
 
-    let locked_promo = EventPromoCode::find(promo.id).await?.unwrap();
+    let locked_promo = EventPromoCode::find(&promo.id).await?.unwrap();
     assert!(locked_promo.used_at.is_some());
 
     let nik_count = EventRegistrationNik::query()
-        .filter(EventRegistrationNik::event_id.eq(event.id))
+        .filter(EventRegistrationNik::event_id.eq(event.id.clone()))
         .count()
         .await?;
     assert_eq!(nik_count, 1);
 
     let alloc = EventJerseyAllocation::query()
-        .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq("M"))
+        .filter(EventJerseyAllocation::event_id.eq(event.id.clone()) & EventJerseyAllocation::size.eq("M"))
         .first()
         .await?
         .unwrap();
     assert_eq!(alloc.allocated_count, 1);
 
     // Simulate payment expiration
-    fail_pending_registration(first_reg.id, "expired", json!({ "transaction_status": "expire" })).await?;
+    fail_pending_registration(&first_reg.id, "expired", json!({ "transaction_status": "expire" })).await?;
 
-    let released_event = Event::find(event.id).await?.unwrap();
+    let released_event = Event::find(&event.id).await?.unwrap();
     assert_eq!(released_event.reserved_count, 0);
 
-    let released_promo = EventPromoCode::find(promo.id).await?.unwrap();
+    let released_promo = EventPromoCode::find(&promo.id).await?.unwrap();
     assert!(released_promo.used_at.is_none());
 
     let nik_count_after = EventRegistrationNik::query()
-        .filter(EventRegistrationNik::event_id.eq(event.id))
+        .filter(EventRegistrationNik::event_id.eq(event.id.clone()))
         .count()
         .await?;
     assert_eq!(nik_count_after, 0);
 
     let alloc_after = EventJerseyAllocation::query()
-        .filter(EventJerseyAllocation::event_id.eq(event.id) & EventJerseyAllocation::size.eq("M"))
+        .filter(EventJerseyAllocation::event_id.eq(event.id.clone()) & EventJerseyAllocation::size.eq("M"))
         .first()
         .await?
         .unwrap();
@@ -232,7 +238,7 @@ async fn failed_payment_releases_quota_promo_nik_and_jersey(app: Application) ->
         .await?
         .expect("second registration succeeded after release");
     assert_eq!(second_reg.payment_status, "pending");
-    assert_eq!(second_reg.promo_code_id, Some(promo.id));
+    assert_eq!(second_reg.promo_code_id.as_deref(), Some(promo.id.as_str()));
 
     Ok(())
 }

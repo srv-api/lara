@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 
 use crate::models::{Product, Transaction, User};
 
-async fn rows(user_id: i64) -> laravel::Result<Vec<Transaction>> {
+async fn rows(user_id: &str) -> laravel::Result<Vec<Transaction>> {
     Transaction::query()
-        .filter(Transaction::user_id.eq(user_id))
+        .filter(Transaction::user_id.eq(user_id.to_owned()))
         .order_by(Transaction::transaction_date.desc())
         .limit(1000)
         .get()
@@ -16,7 +16,7 @@ async fn rows(user_id: i64) -> laravel::Result<Vec<Transaction>> {
 }
 
 pub async fn summary(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
-    let transactions = rows(user.id).await?;
+    let transactions = rows(&user.id).await?;
     let income: i64 = transactions
         .iter()
         .filter(|item| item.transaction_type == "income")
@@ -41,7 +41,7 @@ pub async fn summary(Authenticated(user): Authenticated<User>) -> laravel::Resul
 }
 
 pub async fn sales_chart(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
-    let transactions = rows(user.id).await?;
+    let transactions = rows(&user.id).await?;
     let mut daily: BTreeMap<String, (i64, i64, i64)> = BTreeMap::new();
     for item in transactions {
         let key = item.transaction_date.to_string();
@@ -58,11 +58,11 @@ pub async fn sales_chart(Authenticated(user): Authenticated<User>) -> laravel::R
 }
 
 pub async fn transactions(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
-    Ok(Json(json!({"success":true,"data":rows(user.id).await?})))
+    Ok(Json(json!({"success":true,"data":rows(&user.id).await?})))
 }
 
 pub async fn expenses(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
-    let data = rows(user.id)
+    let data = rows(&user.id)
         .await?
         .into_iter()
         .filter(|item| item.transaction_type == "expense")
@@ -72,7 +72,7 @@ pub async fn expenses(Authenticated(user): Authenticated<User>) -> laravel::Resu
 
 pub async fn top_products(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
     let products = Product::query()
-        .filter(Product::user_id.eq(user.id))
+        .filter(Product::user_id.eq(user.id.clone()))
         .order_by(Product::created_at.desc())
         .limit(10)
         .get()

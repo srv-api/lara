@@ -32,6 +32,7 @@ async fn locale_routes_render_and_switch_language(app: Application) -> laravel::
 #[laravel::test]
 async fn sitemap_events_returns_xml_with_published_events(app: Application) -> laravel::Result<()> {
     let user = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "organizer",
         email: "org@test.local",
         password: "password",
@@ -40,6 +41,7 @@ async fn sitemap_events_returns_xml_with_published_events(app: Application) -> l
 
     let price: Decimal = "0.00".parse().unwrap();
     create!(Event {
+        id: app::support::ids::next_id("events").await?,
         user_id: user.id,
         public_code: "31684",
         title: "Workshop Laravel Rust",

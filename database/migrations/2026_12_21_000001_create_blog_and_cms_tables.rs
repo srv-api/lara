@@ -1,9 +1,17 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.query("CREATE SEQUENCE IF NOT EXISTS blog_posts_id_seq")
+        .statement()
+        .await?;
+
     tx.schema()
         .create("blog_posts", |table| {
-            table.id();
+            table
+                .string("id")
+                .length(32)
+                .default(db::raw!("generate_custom_id('blog_posts_id_seq')"))
+                .primary();
             table.string("slug").unique();
             table.string("category").default("Panduan event");
             table.string("title");
@@ -19,9 +27,17 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
 
+    tx.query("CREATE SEQUENCE IF NOT EXISTS cms_pages_id_seq")
+        .statement()
+        .await?;
+
     tx.schema()
         .create("cms_pages", |table| {
-            table.id();
+            table
+                .string("id")
+                .length(32)
+                .default(db::raw!("generate_custom_id('cms_pages_id_seq')"))
+                .primary();
             table.string("slug").unique();
             table.string("title");
             table.text("intro");

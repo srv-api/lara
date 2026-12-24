@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { formatDateTime, formatIDR } from '../../lib/petcah';
 
 type Zone = {
-    id: number;
+    id: string;
     name: string;
     seating_type: string;
     price: string | number;
@@ -15,7 +15,7 @@ type Zone = {
 };
 
 type EventDetail = {
-    id: number;
+    id: string;
     public_code: string;
     slug: string;
     title: string;
@@ -100,7 +100,7 @@ export default function Show({
     jersey_size_availability: Record<string, number>;
 }) {
     const page = usePage<SharedProps>();
-    const [selectedZoneId, setSelectedZoneId] = useState<number | null>(zones[0]?.id ?? null);
+    const [selectedZoneId, setSelectedZoneId] = useState<string | null>(zones[0]?.id ?? null);
     const [resending, setResending] = useState(false);
     const [extraAttendees, setExtraAttendees] = useState<AdditionalAttendee[]>([]);
     const [nikError, setNikError] = useState('');

@@ -7,6 +7,7 @@ use app::models::{Event, EventMember, EventRegistration, User};
 #[laravel::test]
 async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) -> laravel::Result<()> {
     let owner = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "eventowner",
         email: "eventowner@test.local",
         email_verified_at: laravel::now(),
@@ -14,6 +15,7 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
     })
     .await?;
     let member = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "eventstaff",
         email: "eventstaff@test.local",
         email_verified_at: laravel::now(),
@@ -21,6 +23,7 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
     })
     .await?;
     let stranger = create!(User {
+        id: app::support::ids::next_id("users").await?,
         name: "eventstranger",
         email: "eventstranger@test.local",
         email_verified_at: laravel::now(),
@@ -28,7 +31,8 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
     })
     .await?;
     let event = create!(Event {
-        user_id: owner.id,
+        id: app::support::ids::next_id("events").await?,
+        user_id: owner.id.clone(),
         public_code: "74215",
         title: "Konferensi Komunitas",
         slug: "konferensi-komunitas",
@@ -37,7 +41,8 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
     })
     .await?;
     create!(EventRegistration {
-        event_id: event.id,
+        id: app::support::ids::next_id("event_registrations").await?,
+        event_id: event.id.clone(),
         name: "Peserta Contoh",
         email: "peserta-rahasia@test.local",
         phone: Some("081234567890".to_owned()),
@@ -54,7 +59,7 @@ async fn event_owner_can_assign_and_revoke_scoped_team_access(app: Application) 
         .assert_redirect_to(format!("/events/{}/access", event.slug));
 
     let membership = EventMember::query()
-        .filter(EventMember::event_id.eq(event.id) & EventMember::user_id.eq(member.id))
+        .filter(EventMember::event_id.eq(event.id.clone()) & EventMember::user_id.eq(member.id.clone()))
         .first()
         .await?
         .expect("team access should be stored");

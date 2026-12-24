@@ -37,7 +37,7 @@ pub async fn index(Params(slug): Params<String>, Authenticated(user): Authentica
     let event = find_event(&slug).await?;
     event_access::authorize_event_edit(&event, &user).await?;
     let codes = EventPromoCode::query()
-        .filter(EventPromoCode::event_id.eq(event.id))
+        .filter(EventPromoCode::event_id.eq(event.id.clone()))
         .order_by(EventPromoCode::created_at.desc())
         .get()
         .await?
@@ -78,7 +78,8 @@ pub async fn store(
     db::transaction(async |_| {
         for _ in 0..form.quantity {
             create!(EventPromoCode {
-                event_id: event.id,
+                id: crate::support::ids::next_id("event_promo_codes").await?,
+                event_id: event.id.clone(),
                 campaign_name: form.campaign_name.trim().to_owned(),
                 code: laravel::str::uuid().to_string(),
                 discount_type: form.discount_type.clone(),
@@ -98,7 +99,7 @@ pub async fn store(
 
 pub async fn show(Params(code): Params<String>) -> laravel::Result<Page> {
     let promo = find_promo(&code).await?;
-    let event = Event::find(promo.event_id).await?.or_abort(404)?;
+    let event = Event::find(&promo.event_id).await?.or_abort(404)?;
     Ok(inertia::render(
         "Events/RedeemPromo",
         props! {
@@ -122,7 +123,7 @@ pub async fn redeem(Params(code): Params<String>, Valid(form): Valid<RedeemPromo
     let attendee_phone = form.phone.trim().to_owned();
     let redeemed = db::transaction(async |_| {
         let mut locked = EventPromoCode::query()
-            .filter(EventPromoCode::id.eq(promo.id))
+            .filter(EventPromoCode::id.eq(promo.id.clone()))
             .lock_for_update()
             .first()
             .await?

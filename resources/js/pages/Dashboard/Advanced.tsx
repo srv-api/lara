@@ -40,7 +40,7 @@ type ZoneItem = {
     badge_color?: string;
 };
 type EventPerf = {
-    id: number;
+    id: string;
     title: string;
     slug: string;
     category: string;
@@ -52,9 +52,9 @@ type EventPerf = {
     occupancy_pct: number;
     revenue: number;
 };
-type LinkPerf = { id: number; title: string; url: string; clicks: number; is_active: boolean };
+type LinkPerf = { id: string; title: string; url: string; clicks: number; is_active: boolean };
 type RecentReg = {
-    id: number;
+    id: string;
     event_title: string;
     name: string;
     email: string;
@@ -66,7 +66,7 @@ type RecentReg = {
     created_at: string;
 };
 type RevenueSource = { name: string; amount: number };
-type WithdrawalItem = { id: number; amount: number; status: string; created_at: string };
+type WithdrawalItem = { id: string; amount: number; status: string; created_at: string };
 
 export default function Advanced(props: {
     range: string;

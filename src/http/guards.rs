@@ -18,9 +18,9 @@ impl RequestGuard for SanctumTokens {
         let Some((id, plain_text)) = token.split_once('|') else {
             return Ok(None);
         };
-        let Ok(id) = id.parse::<i64>() else {
+        if id.is_empty() {
             return Ok(None);
-        };
+        }
         let Some(token_record) = PersonalAccessToken::find(id).await? else {
             return Ok(None);
         };

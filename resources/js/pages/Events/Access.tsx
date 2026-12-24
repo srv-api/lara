@@ -2,8 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import DashboardNav from '../DashboardNav';
 
-type TeamMember = { id: number; user_id: number; name: string; email: string; role: string; expires_at: string | null };
-type Invitation = { id: number; email: string; role: string; status: string; expires_at: string };
+type TeamMember = { id: string; user_id: string; name: string; email: string; role: string; expires_at: string | null };
+type Invitation = { id: string; email: string; role: string; status: string; expires_at: string };
 
 const roles = [
     {
@@ -32,7 +32,7 @@ export default function Access({
     team: TeamMember[];
     pending: Invitation[];
 }) {
-    const [memberEdits, setMemberEdits] = useState<Record<number, { role: string; expires_at: string }>>({});
+    const [memberEdits, setMemberEdits] = useState<Record<string, { role: string; expires_at: string }>>({});
     const form = useForm<{ email: string; role: (typeof roles)[number]['id']; expires_at: string }>({
         email: '',
         role: 'attendee_manager',

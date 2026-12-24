@@ -57,7 +57,7 @@ pub struct AdminTicketFilters {
 
 #[derive(Serialize)]
 struct TicketSummary {
-    id: i64,
+    id: String,
     ticket_code: String,
     subject: String,
     status: String,
@@ -69,9 +69,10 @@ struct TicketSummary {
 
 impl From<HelpRequest> for TicketSummary {
     fn from(ticket: HelpRequest) -> Self {
+        let fallback_code = format!("TCK-{}", ticket.id);
         Self {
             id: ticket.id,
-            ticket_code: ticket.ticket_code.unwrap_or_else(|| format!("TCK-{}", ticket.id)),
+            ticket_code: ticket.ticket_code.unwrap_or(fallback_code),
             subject: ticket.subject,
             status: ticket.status,
             name: ticket.name,
@@ -87,7 +88,7 @@ pub async fn index(request: Request) -> laravel::Result<Page> {
     let is_admin = user.as_ref().is_some_and(User::is_superadmin);
     let tickets: Vec<TicketSummary> = if let Some(ref u) = user {
         HelpRequest::query()
-            .filter(HelpRequest::user_id.eq(u.id))
+            .filter(HelpRequest::user_id.eq(u.id.clone()))
             .order_by(HelpRequest::last_reply_at.desc())
             .order_by(HelpRequest::id.desc())
             .limit(50)
@@ -120,7 +121,8 @@ pub async fn send(input: ValidRequest<HelpRequestForm>) -> laravel::Result<Redir
     let now = laravel::now();
 
     let ticket = create!(HelpRequest {
-        user_id: auth_user.as_ref().map(|u| u.id),
+        id: crate::support::ids::next_id("help_requests").await?,
+        user_id: auth_user.as_ref().map(|u| u.id.clone()),
         ticket_code: Some(ticket_code.clone()),
         access_token: Some(access_token.clone()),
         subject: subject.clone(),
@@ -172,7 +174,7 @@ pub async fn show(
     let is_admin = authorize_ticket(&ticket, user.as_ref(), query.token.as_deref())?;
 
     let replies = HelpRequestReply::query()
-        .filter(HelpRequestReply::help_request_id.eq(ticket.id))
+        .filter(HelpRequestReply::help_request_id.eq(ticket.id.clone()))
         .order_by(HelpRequestReply::created_at.asc())
         .order_by(HelpRequestReply::id.asc())
         .get()
@@ -228,8 +230,9 @@ pub async fn reply(
     };
 
     create!(HelpRequestReply {
-        help_request_id: ticket.id,
-        user_id: user.as_ref().map(|u| u.id),
+        id: crate::support::ids::next_id("help_request_replies").await?,
+        help_request_id: ticket.id.clone(),
+        user_id: user.as_ref().map(|u| u.id.clone()),
         sender_type,
         sender_name: sender_name.clone(),
         message: message.clone(),
@@ -381,7 +384,7 @@ pub async fn attachment(
 }
 
 pub async fn reply_attachment(
-    Params((code, reply_id)): Params<(String, i64)>,
+    Params((code, reply_id)): Params<(String, String)>,
     Query(query): Query<TicketTokenQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -411,7 +414,7 @@ fn authorize_ticket(ticket: &HelpRequest, user: Option<&User>, token: Option<&st
         if u.is_superadmin() {
             return Ok(true);
         }
-        if ticket.user_id == Some(u.id) {
+        if ticket.user_id.as_deref() == Some(u.id.as_str()) {
             return Ok(false);
         }
     }

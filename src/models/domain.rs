@@ -8,8 +8,8 @@ use crate::models::User;
 
 #[model]
 pub struct Link {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub title: String,
     pub slug: String,
     pub url: String,
@@ -24,8 +24,8 @@ pub struct Link {
 
 #[model]
 pub struct Product {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub name: String,
     pub price: Decimal,
     pub description: Option<String>,
@@ -41,8 +41,8 @@ pub struct Product {
 
 #[model]
 pub struct Transaction {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     #[column("type")]
     pub transaction_type: String,
     pub title: String,
@@ -56,8 +56,8 @@ pub struct Transaction {
 
 #[model]
 pub struct PaymentAccount {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     #[column("type")]
     pub account_type: String,
     pub provider: Option<String>,
@@ -71,8 +71,8 @@ pub struct PaymentAccount {
 
 #[model]
 pub struct Subscription {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     #[default]
     pub plan_name: String,
     pub amount: Decimal,
@@ -93,8 +93,8 @@ pub struct Subscription {
 
 #[model]
 pub struct CommunityPost {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub title: String,
     pub slug: String,
     pub body: String,
@@ -118,9 +118,9 @@ pub struct CommunityPost {
 
 #[model]
 pub struct CommunityPostVote {
-    pub id: i64,
-    pub post_id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub post_id: String,
+    pub user_id: String,
     pub vote: i8,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -128,10 +128,10 @@ pub struct CommunityPostVote {
 
 #[model]
 pub struct CommunityComment {
-    pub id: i64,
-    pub post_id: i64,
-    pub user_id: i64,
-    pub parent_id: Option<i64>,
+    pub id: String,
+    pub post_id: String,
+    pub user_id: String,
+    pub parent_id: Option<String>,
     pub body: String,
     #[default]
     pub score: i32,
@@ -145,9 +145,9 @@ pub struct CommunityComment {
 
 #[model]
 pub struct CommunityCommentVote {
-    pub id: i64,
-    pub comment_id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub comment_id: String,
+    pub user_id: String,
     pub vote: i8,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -155,8 +155,8 @@ pub struct CommunityCommentVote {
 
 #[model]
 pub struct Tip {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub order_id: String,
     #[default]
     pub donor_name: String,
@@ -187,8 +187,8 @@ pub struct Tip {
 
 #[model]
 pub struct Event {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub public_code: String,
     pub title: String,
     pub slug: String,
@@ -260,11 +260,11 @@ pub struct Event {
 
 #[model]
 pub struct EventMember {
-    pub id: i64,
-    pub event_id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub event_id: String,
+    pub user_id: String,
     pub role: String,
-    pub invited_by: Option<i64>,
+    pub invited_by: Option<String>,
     pub expires_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -272,14 +272,14 @@ pub struct EventMember {
 
 #[model]
 pub struct EventInvitation {
-    pub id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub event_id: String,
     pub email: String,
     pub role: String,
     pub token_hash: String,
     pub status: String,
     pub expires_at: Timestamp,
-    pub invited_by: Option<i64>,
+    pub invited_by: Option<String>,
     pub accepted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -287,8 +287,8 @@ pub struct EventInvitation {
 
 #[model]
 pub struct EventZone {
-    pub id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub event_id: String,
     pub name: String,
     #[default]
     pub seating_type: String,
@@ -314,11 +314,11 @@ pub struct EventZone {
 
 #[model]
 pub struct EventRegistration {
-    pub id: i64,
-    pub event_id: i64,
-    pub user_id: Option<i64>,
-    pub event_zone_id: Option<i64>,
-    pub promo_code_id: Option<i64>,
+    pub id: String,
+    pub event_id: String,
+    pub user_id: Option<String>,
+    pub event_zone_id: Option<String>,
+    pub promo_code_id: Option<String>,
     pub zone_name: Option<String>,
     #[default]
     pub quantity: i32,
@@ -363,8 +363,8 @@ pub struct EventRegistration {
 
 #[model]
 pub struct EventPromoCode {
-    pub id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub event_id: String,
     pub campaign_name: String,
     pub code: String,
     pub discount_type: String,
@@ -378,18 +378,18 @@ pub struct EventPromoCode {
 
 #[model]
 pub struct EventBookmark {
-    pub id: i64,
-    pub user_id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub user_id: String,
+    pub event_id: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
 #[model]
 pub struct EventRegistrationNik {
-    pub id: i64,
-    pub event_id: i64,
-    pub registration_id: i64,
+    pub id: String,
+    pub event_id: String,
+    pub registration_id: String,
     pub nik: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -397,8 +397,8 @@ pub struct EventRegistrationNik {
 
 #[model]
 pub struct EventJerseyAllocation {
-    pub id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub event_id: String,
     pub size: String,
     #[default]
     pub allocated_count: i32,
@@ -408,8 +408,8 @@ pub struct EventJerseyAllocation {
 
 #[model]
 pub struct UserKyc {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: String,
+    pub user_id: String,
     pub full_name: String,
     #[serde(skip)]
     pub nik: String,
@@ -422,7 +422,7 @@ pub struct UserKyc {
     #[default]
     pub status: String,
     pub rejection_reason: Option<String>,
-    pub reviewed_by: Option<i64>,
+    pub reviewed_by: Option<String>,
     pub face_path: Option<String>,
     pub submitted_at: Option<Timestamp>,
     pub reviewed_at: Option<Timestamp>,
@@ -432,9 +432,9 @@ pub struct UserKyc {
 
 #[model]
 pub struct EventWithdrawal {
-    pub id: i64,
-    pub user_id: i64,
-    pub event_id: i64,
+    pub id: String,
+    pub user_id: String,
+    pub event_id: String,
     pub amount: i64,
     pub bank_provider: String,
     pub bank_account_identifier: String,
@@ -449,9 +449,9 @@ pub struct EventWithdrawal {
 
 #[model(table = "personal_access_tokens")]
 pub struct PersonalAccessToken {
-    pub id: i64,
+    pub id: String,
     pub tokenable_type: String,
-    pub tokenable_id: i64,
+    pub tokenable_id: String,
     pub name: String,
     #[serde(skip)]
     pub token: String,

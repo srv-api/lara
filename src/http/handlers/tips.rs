@@ -207,6 +207,7 @@ pub async fn charge(Params(slug): Params<String>, Valid(form): Valid<TipForm>) -
 
     let stored_media_path = media_path.clone();
     let tip = create!(Tip {
+        id: crate::support::ids::next_id("tips").await?,
         user_id: user.id,
         donor_name: form.donor_name.trim().to_owned(),
         donor_email: form.donor_email,

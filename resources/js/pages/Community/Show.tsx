@@ -1,10 +1,10 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-type Post = { id: number; title: string; slug: string; category: string; body: string; score: number; comments_count: number; views_count: number; created_at: string; user_id: number };
-type Comment = { id: number; post_id: number; user_id: number; body: string; score: number; created_at: string };
+type Post = { id: string; title: string; slug: string; category: string; body: string; score: number; comments_count: number; views_count: number; created_at: string; user_id: string };
+type Comment = { id: string; post_id: string; user_id: string; body: string; score: number; created_at: string };
 
-export default function Show({ post, comments, is_authenticated, viewer_id, can_delete_post, is_superadmin }: { post: Post; comments: Comment[]; is_authenticated: boolean; viewer_id?: number; can_delete_post: boolean; is_superadmin: boolean }) {
+export default function Show({ post, comments, is_authenticated, viewer_id, can_delete_post, is_superadmin }: { post: Post; comments: Comment[]; is_authenticated: boolean; viewer_id?: string; can_delete_post: boolean; is_superadmin: boolean }) {
     const form = useForm({ body: '' });
     function submit(e: FormEvent) { e.preventDefault(); form.post(`/community/post/${post.slug}/comments`, { onSuccess: () => form.reset() }); }
     const vote = (url: string, direction: number) => router.post(url, { vote: String(direction) });

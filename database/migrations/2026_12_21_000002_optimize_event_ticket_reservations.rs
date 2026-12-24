@@ -1,39 +1,58 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("event_registrations", |table| {
+            table.string("promo_code_id").length(32).nullable();
             table
-                .foreign_id("promo_code_id")
-                .nullable()
-                .references("event_promo_codes")
+                .foreign(["promo_code_id"])
+                .references("event_promo_codes", ["id"])
                 .null_on_delete();
             table.index(["payment_status", "created_at"]);
         })
         .await?;
 
+    tx.query("CREATE SEQUENCE IF NOT EXISTS event_registration_niks_id_seq")
+        .statement()
+        .await?;
+
     tx.schema()
         .create("event_registration_niks", |table| {
-            table.id();
-            table.foreign_id("event_id").references("events").cascade_on_delete();
             table
-                .foreign_id("registration_id")
-                .references("event_registrations")
-                .cascade_on_delete();
+                .string("id")
+                .length(32)
+                .default(db::raw!("generate_custom_id('event_registration_niks_id_seq')"))
+                .primary();
+            table.string("event_id").length(32);
+            table.string("registration_id").length(32);
             table.string("nik").length(20);
             table.timestamps();
+            table.foreign(["event_id"]).references("events", ["id"]).cascade_on_delete();
+            table
+                .foreign(["registration_id"])
+                .references("event_registrations", ["id"])
+                .cascade_on_delete();
             table.unique(["event_id", "nik"]);
             table.index("registration_id");
         })
         .await?;
 
+    tx.query("CREATE SEQUENCE IF NOT EXISTS event_jersey_allocations_id_seq")
+        .statement()
+        .await?;
+
     tx.schema()
         .create("event_jersey_allocations", |table| {
-            table.id();
-            table.foreign_id("event_id").references("events").cascade_on_delete();
+            table
+                .string("id")
+                .length(32)
+                .default(db::raw!("generate_custom_id('event_jersey_allocations_id_seq')"))
+                .primary();
+            table.string("event_id").length(32);
             table.string("size").length(10);
             table.integer("allocated_count").unsigned().default(0);
             table.timestamps();
+            table.foreign(["event_id"]).references("events", ["id"]).cascade_on_delete();
             table.unique(["event_id", "size"]);
         })
         .await?;
